@@ -164,7 +164,10 @@ const create = async ({
         notes: failureReasonDescription,
         session,
         user,
-        allowReturned: trip.type !== TRIP_TYPES.PICKUP,
+        allowReturned:
+          trip.type === TRIP_TYPES.DIRECT
+            ? Boolean(currentOrder.pickedUpAt)
+            : trip.type !== TRIP_TYPES.PICKUP,
       });
       if (!updatedOrder) {
         throw new ApiError(

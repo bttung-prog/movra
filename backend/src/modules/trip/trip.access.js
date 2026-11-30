@@ -1,4 +1,9 @@
 import { ROLES } from "../../constants/roles.js";
+import { ROUTE_STATUSES } from "../../constants/routeStatuses.js";
+import {
+  TRIP_ROUTE_TYPE_BY_TRIP_TYPE,
+  TRIP_WAREHOUSE_ENDPOINT_BY_TRIP_TYPE,
+} from "../../constants/tripTypes.js";
 import { TRIP_MESSAGES, WAREHOUSE_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";
@@ -8,16 +13,54 @@ import { getActorUserId } from "../../utils/actor.util.js";
 import driverService from "../driver/driver.service.js";
 import vehicleService from "../vehicle/vehicle.service.js";
 
-const validateRouteOriginWarehouse = (route, warehouseId) => {
-  const originWarehouseId =
-    route.originWarehouseId?._id || route.originWarehouseId;
+const assertRouteActive = (route) => {
+  if (route?.status === ROUTE_STATUSES.INACTIVE) {
+    throw new ApiError(400, TRIP_MESSAGES.ROUTE_INACTIVE);
+  }
+};
+
+const validateRouteResponsibleWarehouse = (route, warehouseId) => {
+  const responsibleWarehouseId =
+    route?.responsibleWarehouseId?._id || route?.responsibleWarehouseId;
 
   if (
     !warehouseId ||
-    originWarehouseId?.toString() !== warehouseId.toString()
+    !responsibleWarehouseId ||
+    responsibleWarehouseId.toString() !== warehouseId.toString()
   ) {
-    throw new ApiError(400, TRIP_MESSAGES.ROUTE_ORIGIN_WAREHOUSE_MISMATCH);
+    throw new ApiError(400, TRIP_MESSAGES.ROUTE_WAREHOUSE_MISMATCH);
   }
+};
+
+const validateRouteTypeForTrip = (route, tripType) => {
+  const expectedRouteType = TRIP_ROUTE_TYPE_BY_TRIP_TYPE[tripType];
+
+  if (expectedRouteType && route?.routeType !== expectedRouteType) {
+    throw new ApiError(400, TRIP_MESSAGES.ROUTE_TYPE_MISMATCH(tripType));
+  }
+};
+
+const validateRouteEndpointWarehouse = (route, warehouseId, tripType) => {
+  const endpointField = TRIP_WAREHOUSE_ENDPOINT_BY_TRIP_TYPE[tripType];
+
+  if (!endpointField) return;
+
+  const endpointWarehouseId =
+    route?.[endpointField]?._id || route?.[endpointField];
+
+  if (
+    !warehouseId ||
+    !endpointWarehouseId ||
+    endpointWarehouseId.toString() !== warehouseId.toString()
+  ) {
+    throw new ApiError(400, TRIP_MESSAGES.ROUTE_WAREHOUSE_MISMATCH);
+  }
+};
+
+const validateRouteForTrip = (route, { warehouseId, tripType } = {}) => {
+  validateRouteResponsibleWarehouse(route, warehouseId);
+  validateRouteTypeForTrip(route, tripType);
+  validateRouteEndpointWarehouse(route, warehouseId, tripType);
 };
 
 const assertVehicleWarehouseAccess = async (vehicle, user) => {
@@ -117,7 +160,10 @@ const scopeTripFilter = async (filter, user) => {
 };
 
 export default {
-  validateRouteOriginWarehouse,
+  validateRouteForTrip,
+  validateRouteResponsibleWarehouse,
+  validateRouteTypeForTrip,
+  assertRouteActive,
   assertTripWarehouseAccess,
   scopeTripFilter,
 };

@@ -18,14 +18,18 @@ const ORDER_POPULATE = [
   {
     path: "routeId",
     select:
-      "originWarehouseId destinationWarehouseId distance expectedDuration",
+      "originWarehouseId destinationWarehouseId responsibleWarehouseId routeType routeKey status origin destination distance expectedDuration",
     populate: [
       {
         path: "originWarehouseId",
-        select: "warehouseName warehouseAddress status",
+        select: "warehouseName warehouseAddress latitude longitude status",
       },
       {
         path: "destinationWarehouseId",
+        select: "warehouseName warehouseAddress latitude longitude status",
+      },
+      {
+        path: "responsibleWarehouseId",
         select: "warehouseName warehouseAddress status",
       },
     ],

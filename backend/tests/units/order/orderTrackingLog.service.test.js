@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  ORDER_STATUSES,
-  TRACKING_STATUS_TRANSITIONS,
-} from "../../../src/constants/orderStatuses.js";
+import { ORDER_STATUSES } from "../../../src/constants/orderStatuses.js";
 import { ORDER_MESSAGES } from "../../../src/constants/messages.js";
 import { TRIP_TYPES } from "../../../src/constants/tripTypes.js";
 import { TRIP_STATUSES } from "../../../src/constants/tripStatuses.js";
@@ -319,6 +316,84 @@ describe("orderTrackingLog.service", () => {
         session,
       );
       expect(result).toEqual({ _id: "log-1" });
+    });
+
+    it("accepts a direct trip", async () => {
+      mocks.findOrderById.mockResolvedValue({
+        ...baseOrder,
+        status: ORDER_STATUSES.DRIVER_ASSIGNED,
+        tripId: {
+          _id: "trip-1",
+          type: TRIP_TYPES.DIRECT,
+          status: TRIP_STATUSES.IN_PROGRESS,
+        },
+      });
+
+      await expect(
+        orderTrackingLogService.confirmPickup({
+          orderId: "order-1",
+          outcome: ORDER_STATUSES.PICKED_UP,
+          user: { role: "driver" },
+        }),
+      ).resolves.toEqual({ _id: "log-1" });
+    });
+
+    it("records pickedUpAt when the order is picked up", async () => {
+      mocks.findOrderById.mockResolvedValue({
+        ...baseOrder,
+        status: ORDER_STATUSES.DRIVER_ASSIGNED,
+        tripId: {
+          _id: "trip-1",
+          type: TRIP_TYPES.DIRECT,
+          status: TRIP_STATUSES.IN_PROGRESS,
+        },
+      });
+
+      await orderTrackingLogService.confirmPickup({
+        orderId: "order-1",
+        outcome: ORDER_STATUSES.PICKED_UP,
+        user: { role: "driver" },
+      });
+
+      expect(mocks.updateOrderById).toHaveBeenCalledWith(
+        "order-1",
+        expect.objectContaining({
+          status: ORDER_STATUSES.PICKED_UP,
+          pickedUpAt: expect.any(Date),
+          deliveryAttempts: 0,
+        }),
+        session,
+        expect.any(Object),
+      );
+    });
+
+    it("resets deliveryAttempts accumulated during failed pickup attempts", async () => {
+      mocks.findOrderById.mockResolvedValue({
+        ...baseOrder,
+        status: ORDER_STATUSES.DRIVER_ASSIGNED,
+        deliveryAttempts: 2,
+        tripId: {
+          _id: "trip-1",
+          type: TRIP_TYPES.DIRECT,
+          status: TRIP_STATUSES.IN_PROGRESS,
+        },
+      });
+
+      await orderTrackingLogService.confirmPickup({
+        orderId: "order-1",
+        outcome: ORDER_STATUSES.PICKED_UP,
+        user: { role: "driver" },
+      });
+
+      expect(mocks.updateOrderById).toHaveBeenCalledWith(
+        "order-1",
+        expect.objectContaining({
+          status: ORDER_STATUSES.PICKED_UP,
+          deliveryAttempts: 0,
+        }),
+        session,
+        expect.any(Object),
+      );
     });
   });
 

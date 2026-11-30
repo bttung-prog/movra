@@ -186,7 +186,14 @@ beforeEach(() => {
     warehouseId,
     currentOdometer: 100,
   });
-  mocks.getRouteById.mockResolvedValue({ originWarehouseId: warehouseId });
+  mocks.getRouteById.mockResolvedValue({
+    _id: routeId,
+    status: "active",
+    routeType: "warehouse_to_point",
+    responsibleWarehouseId: warehouseId,
+    originWarehouseId: warehouseId,
+    distance: 10,
+  });
   mocks.ensureLicenseIsValid.mockReturnValue(undefined);
   mocks.findByCode.mockResolvedValue(null);
   mocks.generateCode.mockReturnValue("TRIP-0001");
@@ -239,12 +246,60 @@ describe("tripService.create", () => {
     expect(mocks.startSession).not.toHaveBeenCalled();
   });
 
-  it("rejects when the route origin is not the driver's warehouse", async () => {
-    mocks.getRouteById.mockResolvedValue({ originWarehouseId: "warehouse-2" });
+  it("rejects when the route belongs to a different warehouse than the driver", async () => {
+    mocks.getRouteById.mockResolvedValue({
+      status: "active",
+      routeType: "warehouse_to_point",
+      responsibleWarehouseId: "warehouse-2",
+    });
 
     await expect(tripService.create(createPayload)).rejects.toMatchObject({
       statusCode: 400,
-      message: TRIP_MESSAGES.ROUTE_ORIGIN_WAREHOUSE_MISMATCH,
+      message: TRIP_MESSAGES.ROUTE_WAREHOUSE_MISMATCH,
+    });
+    expect(mocks.startSession).not.toHaveBeenCalled();
+  });
+
+  it("rejects when the route type does not match the trip type", async () => {
+    mocks.getRouteById.mockResolvedValue({
+      status: "active",
+      routeType: "point_to_point",
+      responsibleWarehouseId: warehouseId,
+    });
+
+    await expect(tripService.create(createPayload)).rejects.toMatchObject({
+      statusCode: 400,
+      message: TRIP_MESSAGES.ROUTE_TYPE_MISMATCH("delivery"),
+    });
+    expect(mocks.startSession).not.toHaveBeenCalled();
+  });
+
+  it("rejects when the route warehouse endpoint does not match the trip warehouse", async () => {
+    mocks.getRouteById.mockResolvedValue({
+      status: "active",
+      routeType: "warehouse_to_point",
+      responsibleWarehouseId: warehouseId,
+      originWarehouseId: "warehouse-2",
+      distance: 10,
+    });
+
+    await expect(tripService.create(createPayload)).rejects.toMatchObject({
+      statusCode: 400,
+      message: TRIP_MESSAGES.ROUTE_WAREHOUSE_MISMATCH,
+    });
+    expect(mocks.startSession).not.toHaveBeenCalled();
+  });
+
+  it("rejects when the route has been deactivated", async () => {
+    mocks.getRouteById.mockResolvedValue({
+      status: "inactive",
+      routeType: "warehouse_to_point",
+      responsibleWarehouseId: warehouseId,
+    });
+
+    await expect(tripService.create(createPayload)).rejects.toMatchObject({
+      statusCode: 400,
+      message: TRIP_MESSAGES.ROUTE_INACTIVE,
     });
     expect(mocks.startSession).not.toHaveBeenCalled();
   });
@@ -275,21 +330,18 @@ describe("tripService.create", () => {
     expect(mocks.startSession).not.toHaveBeenCalled();
   });
 
-  it("allows creating a delivery trip without a routeId", async () => {
-    mocks.createTrip.mockResolvedValue({
-      ...plannedTrip,
-      type: "delivery",
-      routeId: null,
+  it("requires a routeId for every trip type", async () => {
+    await expect(
+      tripService.create({
+        ...createPayload,
+        type: "delivery",
+        routeId: null,
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: TRIP_MESSAGES.ROUTE_REQUIRED,
     });
-
-    const result = await tripService.create({
-      ...createPayload,
-      type: "delivery",
-      routeId: null,
-    });
-
     expect(mocks.getRouteById).not.toHaveBeenCalled();
-    expect(result.routeId).toBeNull();
   });
 
   it("requires routeId when creating a transfer trip", async () => {

@@ -284,6 +284,11 @@ const orderSchema = new mongoose.Schema(
       default: null,
     },
 
+    pickedUpAt: {
+      type: Date,
+      default: null,
+    },
+
     isFeedbacked: {
       type: Boolean,
       default: false,

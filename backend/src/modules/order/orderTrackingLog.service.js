@@ -125,6 +125,14 @@ const create = async ({
     if (warehouseId !== undefined) {
       updatePayload.warehouseId = warehouseId;
     }
+
+    if (status === ORDER_STATUSES.PICKED_UP) {
+      if (!order.pickedUpAt) {
+        updatePayload.pickedUpAt = new Date();
+      }
+      updatePayload.deliveryAttempts = 0;
+    }
+
     if (clearTrip) {
       updatePayload.tripId = null;
     }
@@ -189,7 +197,7 @@ const confirmPickup = async ({
   const order = await ensureOrderAccess(orderId, true, user);
   const trip = order.tripId;
 
-  if (!trip || trip.type !== TRIP_TYPES.PICKUP) {
+  if (!trip || ![TRIP_TYPES.PICKUP, TRIP_TYPES.DIRECT].includes(trip.type)) {
     throw new ApiError(400, ORDER_MESSAGES.PICKUP_TRIP_REQUIRED);
   }
 

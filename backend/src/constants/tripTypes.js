@@ -1,5 +1,21 @@
+import { ROUTE_TYPES } from "./routeTypes.js";
+
 export const TRIP_TYPES = {
   PICKUP: "pickup",
   DELIVERY: "delivery",
   TRANSFER: "transfer",
+  DIRECT: "direct",
+};
+
+export const TRIP_ROUTE_TYPE_BY_TRIP_TYPE = {
+  [TRIP_TYPES.PICKUP]: ROUTE_TYPES.POINT_TO_WAREHOUSE,
+  [TRIP_TYPES.DELIVERY]: ROUTE_TYPES.WAREHOUSE_TO_POINT,
+  [TRIP_TYPES.TRANSFER]: ROUTE_TYPES.WAREHOUSE_TO_WAREHOUSE,
+  [TRIP_TYPES.DIRECT]: ROUTE_TYPES.POINT_TO_POINT,
+};
+
+export const TRIP_WAREHOUSE_ENDPOINT_BY_TRIP_TYPE = {
+  [TRIP_TYPES.PICKUP]: "destinationWarehouseId",
+  [TRIP_TYPES.DELIVERY]: "originWarehouseId",
+  [TRIP_TYPES.TRANSFER]: "originWarehouseId",
 };

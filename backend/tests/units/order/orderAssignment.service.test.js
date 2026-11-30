@@ -532,4 +532,287 @@ describe("orderAssignment.service", () => {
       );
     });
   });
+
+  describe("direct trip assignment rules", () => {
+    const routeOrigin = { latitude: 21.0285, longitude: 105.8048 };
+    const routeDestination = { latitude: 20.9989, longitude: 105.8522 };
+
+    const directTrip = {
+      ...baseTrip,
+      type: TRIP_TYPES.DIRECT,
+      totalOrder: 0,
+      routeId: {
+        _id: "route-1",
+        routeType: "point_to_point",
+        origin: routeOrigin,
+        destination: routeDestination,
+      },
+    };
+
+    const directOrder = {
+      ...baseOrder,
+      shippingMode: "direct",
+      pickupLocation: routeOrigin,
+      deliveryLocation: routeDestination,
+    };
+
+    it("assigns a direct order to a direct trip", async () => {
+      mocks.getTripById.mockResolvedValue({ ...directTrip });
+      mocks.getTripByIds.mockResolvedValue([{ ...directTrip }]);
+      mocks.findByIds.mockResolvedValue([{ ...directOrder }]);
+      mocks.findLoadsByTripId.mockResolvedValue([]);
+
+      const result = await orderAssignmentService.assignOrdersToTrip({
+        tripId: "trip-1",
+        orderIds: ["order-1"],
+      });
+
+      expect(result).toEqual({ assignedCount: 1, tripId: "trip-1" });
+      expect(mocks.insertManyTrackingLogs).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            orderId: "order-1",
+            status: ORDER_STATUSES.DRIVER_ASSIGNED,
+          }),
+        ],
+        session,
+      );
+    });
+
+    it("rejects an order without direct shipping mode on a direct trip", async () => {
+      mocks.getTripById.mockResolvedValue({ ...directTrip });
+      mocks.findByIds.mockResolvedValue([{ ...baseOrder }]);
+
+      await expect(
+        orderAssignmentService.assignOrdersToTrip({
+          tripId: "trip-1",
+          orderIds: ["order-1"],
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: ORDER_MESSAGES.ORDER_TRIP_TYPE_MISMATCH,
+      });
+    });
+
+    it("rejects a direct order on a pickup trip", async () => {
+      mocks.findByIds.mockResolvedValue([{ ...directOrder }]);
+
+      await expect(
+        orderAssignmentService.assignOrdersToTrip({
+          tripId: "trip-1",
+          orderIds: ["order-1"],
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: ORDER_MESSAGES.ORDER_TRIP_TYPE_MISMATCH,
+      });
+    });
+
+    it("rejects more than one order on a direct trip", async () => {
+      mocks.getTripById.mockResolvedValue({ ...directTrip });
+      mocks.findByIds.mockResolvedValue([
+        { ...directOrder, _id: "order-1" },
+        { ...directOrder, _id: "order-2" },
+      ]);
+
+      await expect(
+        orderAssignmentService.assignOrdersToTrip({
+          tripId: "trip-1",
+          orderIds: ["order-1", "order-2"],
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: ORDER_MESSAGES.DIRECT_TRIP_SINGLE_ORDER,
+      });
+    });
+
+    it("rejects assigning to a direct trip that already has an order", async () => {
+      mocks.getTripById.mockResolvedValue({ ...directTrip, totalOrder: 1 });
+      mocks.findByIds.mockResolvedValue([{ ...directOrder }]);
+
+      await expect(
+        orderAssignmentService.assignOrdersToTrip({
+          tripId: "trip-1",
+          orderIds: ["order-1"],
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: ORDER_MESSAGES.DIRECT_TRIP_SINGLE_ORDER,
+      });
+    });
+
+    it("accepts small coordinate deviations within tolerance", async () => {
+      mocks.getTripById.mockResolvedValue({ ...directTrip });
+      mocks.getTripByIds.mockResolvedValue([{ ...directTrip }]);
+      mocks.findByIds.mockResolvedValue([
+        {
+          ...directOrder,
+          pickupLocation: { latitude: 21.0286, longitude: 105.8049 },
+          deliveryLocation: { latitude: 20.9988, longitude: 105.8521 },
+        },
+      ]);
+      mocks.findLoadsByTripId.mockResolvedValue([]);
+
+      await expect(
+        orderAssignmentService.assignOrdersToTrip({
+          tripId: "trip-1",
+          orderIds: ["order-1"],
+        }),
+      ).resolves.toEqual({ assignedCount: 1, tripId: "trip-1" });
+    });
+
+    it("rejects when the pickup point does not match the route origin", async () => {
+      mocks.getTripById.mockResolvedValue({ ...directTrip });
+      mocks.findByIds.mockResolvedValue([
+        {
+          ...directOrder,
+          pickupLocation: { latitude: 21.05, longitude: 105.85 },
+        },
+      ]);
+
+      await expect(
+        orderAssignmentService.assignOrdersToTrip({
+          tripId: "trip-1",
+          orderIds: ["order-1"],
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: ORDER_MESSAGES.DIRECT_ROUTE_LOCATION_MISMATCH,
+      });
+    });
+
+    it("rejects when the delivery point does not match the route destination", async () => {
+      mocks.getTripById.mockResolvedValue({ ...directTrip });
+      mocks.findByIds.mockResolvedValue([
+        {
+          ...directOrder,
+          deliveryLocation: { latitude: 20.95, longitude: 105.9 },
+        },
+      ]);
+
+      await expect(
+        orderAssignmentService.assignOrdersToTrip({
+          tripId: "trip-1",
+          orderIds: ["order-1"],
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: ORDER_MESSAGES.DIRECT_ROUTE_LOCATION_MISMATCH,
+      });
+    });
+
+    it("rejects when the order has no coordinates", async () => {
+      mocks.getTripById.mockResolvedValue({ ...directTrip });
+      mocks.findByIds.mockResolvedValue([
+        { ...directOrder, pickupLocation: null, deliveryLocation: null },
+      ]);
+
+      await expect(
+        orderAssignmentService.assignOrdersToTrip({
+          tripId: "trip-1",
+          orderIds: ["order-1"],
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: ORDER_MESSAGES.DIRECT_ORDER_LOCATIONS_REQUIRED,
+      });
+    });
+
+    it("rejects when the route has no coordinates", async () => {
+      mocks.getTripById.mockResolvedValue({
+        ...directTrip,
+        routeId: { _id: "route-1", routeType: "point_to_point" },
+      });
+      mocks.findByIds.mockResolvedValue([{ ...directOrder }]);
+
+      await expect(
+        orderAssignmentService.assignOrdersToTrip({
+          tripId: "trip-1",
+          orderIds: ["order-1"],
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: ORDER_MESSAGES.DIRECT_ROUTE_LOCATION_MISMATCH,
+      });
+    });
+  });
+
+  describe("handleOrdersOnTripCompletion for direct trips", () => {
+    it("returns failed orders that were never picked up to created", async () => {
+      mocks.findRawByFilter.mockResolvedValue([
+        { _id: "order-1", status: ORDER_STATUSES.FAILED, pickedUpAt: null },
+      ]);
+
+      const result = await orderAssignmentService.handleOrdersOnTripCompletion(
+        { _id: "trip-1", type: TRIP_TYPES.DIRECT },
+        session,
+      );
+
+      expect(mocks.updateMany).toHaveBeenCalledWith(
+        { _id: "order-1", tripId: "trip-1" },
+        { tripId: null, status: ORDER_STATUSES.CREATED },
+        session,
+      );
+      expect(result.statusChanges[0]).toMatchObject({
+        newStatus: ORDER_STATUSES.CREATED,
+      });
+    });
+
+    it("moves failed orders that were already picked up to returned", async () => {
+      mocks.findRawByFilter.mockResolvedValue([
+        {
+          _id: "order-1",
+          status: ORDER_STATUSES.FAILED,
+          pickedUpAt: new Date(),
+        },
+      ]);
+
+      await orderAssignmentService.handleOrdersOnTripCompletion(
+        { _id: "trip-1", type: TRIP_TYPES.DIRECT },
+        session,
+      );
+
+      expect(mocks.updateMany).toHaveBeenCalledWith(
+        { _id: "order-1", tripId: "trip-1" },
+        { tripId: null, status: ORDER_STATUSES.RETURNED },
+        session,
+      );
+    });
+  });
+
+  describe("handleOrdersOnTripCancellation for direct trips", () => {
+    it("blocks cancellation when the order was already picked up", async () => {
+      mocks.findRawByFilter.mockResolvedValue([
+        { _id: "order-1", status: ORDER_STATUSES.PICKED_UP },
+      ]);
+
+      await expect(
+        orderAssignmentService.handleOrdersOnTripCancellation(
+          { _id: "trip-1", type: TRIP_TYPES.DIRECT },
+          session,
+        ),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: ORDER_MESSAGES.DIRECT_TRIP_CANNOT_CANCEL_WITH_PICKED_UP,
+      });
+      expect(mocks.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("returns orders to created when nothing was picked up", async () => {
+      mocks.findRawByFilter.mockResolvedValue([
+        { _id: "order-1", status: ORDER_STATUSES.DRIVER_ASSIGNED },
+      ]);
+
+      await orderAssignmentService.handleOrdersOnTripCancellation(
+        { _id: "trip-1", type: TRIP_TYPES.DIRECT },
+        session,
+      );
+
+      expect(mocks.updateMany).toHaveBeenCalledWith(
+        { _id: { $in: ["order-1"] }, tripId: "trip-1" },
+        { tripId: null, status: ORDER_STATUSES.CREATED },
+        session,
+      );
+    });
+  });
 });

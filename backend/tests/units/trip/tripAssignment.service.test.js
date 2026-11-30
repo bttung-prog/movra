@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   lockScheduleResources: vi.fn(),
   findOverlappingTrip: vi.fn(),
   assertTripWarehouseAccess: vi.fn(),
-  validateRouteOriginWarehouse: vi.fn(),
+  validateRouteForTrip: vi.fn(),
   getDriverById: vi.fn(),
   ensureLicenseIsValid: vi.fn(),
   getVehicleById: vi.fn(),
@@ -71,7 +71,7 @@ vi.mock("../../../src/modules/trip/tripNotification.service.js", () => ({
 vi.mock("../../../src/modules/trip/trip.access.js", () => ({
   default: {
     assertTripWarehouseAccess: mocks.assertTripWarehouseAccess,
-    validateRouteOriginWarehouse: mocks.validateRouteOriginWarehouse,
+    validateRouteForTrip: mocks.validateRouteForTrip,
   },
 }));
 

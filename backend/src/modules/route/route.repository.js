@@ -3,10 +3,14 @@ import Route from "./route.js";
 const ROUTE_POPULATE = [
   {
     path: "originWarehouseId",
-    select: "warehouseName warehouseAddress status",
+    select: "warehouseName warehouseAddress latitude longitude status",
   },
   {
     path: "destinationWarehouseId",
+    select: "warehouseName warehouseAddress latitude longitude status",
+  },
+  {
+    path: "responsibleWarehouseId",
     select: "warehouseName warehouseAddress status",
   },
 ];
@@ -48,7 +52,19 @@ const findByWarehousePair = (
     originWarehouseId,
     destinationWarehouseId,
     ...filter,
-  }).lean();
+  })
+    .populate(ROUTE_POPULATE)
+    .lean();
+};
+
+const findByRouteKey = ({ responsibleWarehouseId, routeKey, filter = {} }) => {
+  return Route.findOne({
+    responsibleWarehouseId,
+    routeKey,
+    ...filter,
+  })
+    .populate(ROUTE_POPULATE)
+    .lean();
 };
 
 const updateById = (routeId, updateData, session = null) => {
@@ -87,6 +103,7 @@ export default {
   countAll,
   findById,
   findByWarehousePair,
+  findByRouteKey,
   updateById,
   deleteById,
   restoreById,
