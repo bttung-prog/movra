@@ -1,4 +1,3 @@
-import { ROLES } from "../../constants/roles.js";
 import { WAREHOUSE_STATUSES } from "../../constants/warehouseStatuses.js";
 import { INVENTORY_STATUSES } from "../../constants/inventoryStatuses.js";
 import { WAREHOUSE_MESSAGES } from "../../constants/messages.js";
@@ -99,7 +98,7 @@ const create = async ({
   });
 };
 
-const getAll = async (query = {}, user = null) => {
+const getAll = async (query = {}) => {
   const page = parseInt(query.page, 10) || 1;
   const limit = parseInt(query.limit, 10) || 10;
   const skip = (page - 1) * limit;
@@ -110,10 +109,11 @@ const getAll = async (query = {}, user = null) => {
     filter.status = query.status;
   }
 
-  const queryFilter = { deletedAt: null, ...filter };
-  if (user?.role === ROLES.WAREHOUSE_STAFF) {
-    queryFilter._id = user.warehouseId;
-  }
+  const isDeleted = query.isDeleted === true || query.isDeleted === "true";
+  const queryFilter = {
+    deletedAt: isDeleted ? { $ne: null } : null,
+    ...filter,
+  };
 
   if (search && search.trim()) {
     const searchRegex = new RegExp(escapeRegex(search.trim()), "i");

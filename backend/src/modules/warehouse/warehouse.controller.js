@@ -20,7 +20,7 @@ const create = async (req, res, next) => {
 
 const getAll = async (req, res, next) => {
   try {
-    const result = await warehouseService.getAll(req.query, req.user);
+    const result = await warehouseService.getAll(req.query);
 
     return ApiResponse.success(res, result, WAREHOUSE_MESSAGES.GET_ALL_SUCCESS);
   } catch (error) {

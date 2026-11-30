@@ -114,7 +114,15 @@ describe("warehouseValidator status, parameter, and query schemas", () => {
       page: 2,
       limit: 25,
       status: WAREHOUSE_STATUSES.MAINTENANCE,
+      isDeleted: false,
     });
+    expect(
+      warehouseValidator.querySchema.validate({ isDeleted: true }).value,
+    ).toMatchObject({ isDeleted: true });
+    expect(
+      warehouseValidator.querySchema.validate({ isDeleted: "not-a-bool" })
+        .error,
+    ).toBeDefined();
     expect(
       warehouseValidator.querySchema.validate({ page: 0 }).error,
     ).toBeDefined();
