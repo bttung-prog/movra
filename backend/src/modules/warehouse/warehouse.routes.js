@@ -19,7 +19,7 @@ warehouseRouter.post(
 
 warehouseRouter.get(
   "/",
-  authorize(ROLES.ADMIN, ROLES.WAREHOUSE_STAFF),
+  authorize(ROLES.ADMIN),
   validate(warehouseValidator.querySchema, "query"),
   warehouseController.getAll,
 );

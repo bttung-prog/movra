@@ -63,6 +63,7 @@ const querySchema = Joi.object({
     .messages({
       "any.only": `Status must be one of: ${validStatuses.join(", ")}`,
     }),
+  isDeleted: Joi.boolean().default(false),
 });
 
 export default {

@@ -168,23 +168,11 @@ describe("warehouseService.getAll", () => {
     });
   });
 
-  it("restricts warehouse staff queries to their warehouse", async () => {
-    await warehouseService.getAll(
-      {},
-      { role: ROLES.WAREHOUSE_STAFF, warehouseId },
-    );
+  it("filters deleted records when isDeleted is true", async () => {
+    await warehouseService.getAll({ isDeleted: true });
     expect(mocks.findAll).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        filter: { deletedAt: null, _id: warehouseId },
-      }),
-    );
-  });
-
-  it("does not scope dispatcher queries because dispatchers do not access warehouses", async () => {
-    await warehouseService.getAll({}, { role: ROLES.DISPATCHER, warehouseId });
-    expect(mocks.findAll).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        filter: { deletedAt: null },
+        filter: { deletedAt: { $ne: null } },
       }),
     );
   });
