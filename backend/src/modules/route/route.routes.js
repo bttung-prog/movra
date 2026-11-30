@@ -12,7 +12,7 @@ const routeRouter = express.Router();
 
 routeRouter.post(
   "/",
-  authorize(ROLES.ADMIN),
+  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
   validate(routeValidator.createSchema),
   routeController.create,
 );
@@ -33,10 +33,18 @@ routeRouter.get(
 
 routeRouter.patch(
   "/:routeId",
-  authorize(ROLES.ADMIN),
+  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
   validate(routeValidator.paramSchema, "params"),
   validate(routeValidator.updateSchema),
   routeController.updateById,
+);
+
+routeRouter.patch(
+  "/:routeId/status",
+  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
+  validate(routeValidator.paramSchema, "params"),
+  validate(routeValidator.statusSchema),
+  routeController.changeStatus,
 );
 
 routeRouter.delete(

@@ -1,0 +1,1 @@
+export const DIRECT_ROUTE_MATCH_TOLERANCE_KM = 0.1;

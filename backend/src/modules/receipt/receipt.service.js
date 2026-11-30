@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { ROLES } from "../../constants/roles.js";
 import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
 import { RECEIPT_STATUSES } from "../../constants/receiptStatuses.js";
+import { SHIPPING_MODES } from "../../constants/shippingModes.js";
 import {
   INVENTORY_STATUSES,
   INVENTORY_CONDITIONS,
@@ -67,6 +68,11 @@ const create = async (
   }
 
   const order = await orderService.getById(orderId, true);
+
+  if (order.shippingMode === SHIPPING_MODES.DIRECT) {
+    throw new ApiError(400, RECEIPT_MESSAGES.DIRECT_ORDER_NOT_ALLOWED);
+  }
+
   const previousWarehouseId = order.warehouseId || null;
   const previousWarehouseIdString = previousWarehouseId?.toString();
   const receivableStatuses = [

@@ -19,20 +19,27 @@ describe("tripValidator.createTripSchema", () => {
     expect(value.type).toBe("delivery");
   });
 
-  it("accepts pickup and delivery trips without a route ID", () => {
-    const pickupResult = tripValidator.createTripSchema.validate({
-      ...validTripPayload,
-      type: "pickup",
-      routeId: undefined,
-    });
-    expect(pickupResult.error).toBeUndefined();
+  it("requires a route ID for every trip type", () => {
+    for (const type of ["pickup", "delivery", "transfer", "direct"]) {
+      const result = tripValidator.createTripSchema.validate({
+        ...validTripPayload,
+        type,
+        routeId: undefined,
+      });
 
-    const deliveryResult = tripValidator.createTripSchema.validate({
+      expect(result.error).toBeDefined();
+      expect(result.error.details[0].message).toBe("Route ID is required");
+    }
+  });
+
+  it("accepts a direct trip with a route ID", () => {
+    const result = tripValidator.createTripSchema.validate({
       ...validTripPayload,
-      type: "delivery",
-      routeId: undefined,
+      type: "direct",
     });
-    expect(deliveryResult.error).toBeUndefined();
+
+    expect(result.error).toBeUndefined();
+    expect(result.value.type).toBe("direct");
   });
 
   it.each([

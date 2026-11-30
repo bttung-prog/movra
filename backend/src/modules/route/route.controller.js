@@ -6,7 +6,7 @@ import routeService from "./route.service.js";
 
 const create = async (req, res, next) => {
   try {
-    const route = await routeService.create(req.body);
+    const route = await routeService.create(req.body, req.user);
 
     return ApiResponse.created(res, route, ROUTE_MESSAGES.CREATE_SUCCESS);
   } catch (error) {
@@ -29,7 +29,24 @@ const getAll = async (req, res, next) => {
       filter.destinationWarehouseId = req.query.destinationWarehouseId;
     }
 
-    const result = await routeService.getAll({ filter, page, limit });
+    if (req.query.responsibleWarehouseId) {
+      filter.responsibleWarehouseId = req.query.responsibleWarehouseId;
+    }
+
+    if (req.query.status) {
+      filter.status = req.query.status;
+    }
+
+    if (req.query.routeType) {
+      filter.routeType = req.query.routeType;
+    }
+
+    const result = await routeService.getAll({
+      filter,
+      page,
+      limit,
+      user: req.user,
+    });
 
     return ApiResponse.success(res, result, ROUTE_MESSAGES.GET_ALL_SUCCESS);
   } catch (error) {
@@ -40,6 +57,7 @@ const getAll = async (req, res, next) => {
 const getById = async (req, res, next) => {
   try {
     const route = await routeService.getById(req.params.routeId);
+    routeService.assertRouteAccess(route, req.user);
 
     return ApiResponse.success(res, route, ROUTE_MESSAGES.GET_ONE_SUCCESS);
   } catch (error) {
@@ -49,9 +67,31 @@ const getById = async (req, res, next) => {
 
 const updateById = async (req, res, next) => {
   try {
-    const route = await routeService.updateById(req.params.routeId, req.body);
+    const route = await routeService.updateById(
+      req.params.routeId,
+      req.body,
+      req.user,
+    );
 
     return ApiResponse.success(res, route, ROUTE_MESSAGES.UPDATE_SUCCESS);
+  } catch (error) {
+    next(error);
+  }
+};
+
+const changeStatus = async (req, res, next) => {
+  try {
+    const route = await routeService.changeStatus(
+      req.params.routeId,
+      req.body.status,
+      req.user,
+    );
+
+    return ApiResponse.success(
+      res,
+      route,
+      ROUTE_MESSAGES.STATUS_UPDATE_SUCCESS,
+    );
   } catch (error) {
     next(error);
   }
@@ -82,6 +122,7 @@ export default {
   getAll,
   getById,
   updateById,
+  changeStatus,
   deleteById,
   restoreById,
 };

@@ -2,113 +2,141 @@ import { describe, expect, it } from "vitest";
 
 import routeValidator from "../../../src/modules/route/route.validator.js";
 
+const originWarehouseId = "507f1f77bcf86cd799439011";
+const destinationWarehouseId = "507f1f77bcf86cd799439012";
+
+const validCoordinateRoute = {
+  origin: { latitude: 21.0285, longitude: 105.8048 },
+  destination: { latitude: 20.9989, longitude: 105.8522 },
+  expectedDuration: 25,
+};
+
 describe("routeValidator.createSchema", () => {
-  it("accepts valid route data", () => {
+  it("accepts a point-to-point route", () => {
+    const result = routeValidator.createSchema.validate(validCoordinateRoute);
+
+    expect(result.error).toBeUndefined();
+    expect(result.value).toMatchObject(validCoordinateRoute);
+  });
+
+  it("accepts warehouse endpoints and an optional responsible warehouse", () => {
     const result = routeValidator.createSchema.validate({
-      originWarehouseId: "507f1f77bcf86cd799439011",
-      destinationWarehouseId: "507f1f77bcf86cd799439012",
-      distance: 120,
-      expectedDuration: 8,
+      origin: { warehouseId: originWarehouseId },
+      destination: { warehouseId: destinationWarehouseId },
+      responsibleWarehouseId: originWarehouseId,
+      expectedDuration: 90,
     });
 
     expect(result.error).toBeUndefined();
-    expect(result.value).toMatchObject({
-      originWarehouseId: "507f1f77bcf86cd799439011",
-      destinationWarehouseId: "507f1f77bcf86cd799439012",
-      distance: 120,
-      expectedDuration: 8,
+  });
+
+  it("rejects an endpoint that defines both a warehouse and coordinates", () => {
+    const result = routeValidator.createSchema.validate({
+      ...validCoordinateRoute,
+      origin: {
+        warehouseId: originWarehouseId,
+        latitude: 21.0285,
+        longitude: 105.8048,
+      },
     });
+
+    expect(result.error).toBeDefined();
   });
 
-  it("requires valid IDs and positive numbers", () => {
+  it("rejects an endpoint that defines only one coordinate", () => {
+    const result = routeValidator.createSchema.validate({
+      ...validCoordinateRoute,
+      origin: { latitude: 21.0285 },
+    });
+
+    expect(result.error).toBeDefined();
+  });
+
+  it("rejects identical endpoints", () => {
+    const sameCoordinates = routeValidator.createSchema.validate({
+      ...validCoordinateRoute,
+      destination: { ...validCoordinateRoute.origin },
+    });
+    expect(sameCoordinates.error).toBeDefined();
+
+    const sameWarehouse = routeValidator.createSchema.validate({
+      origin: { warehouseId: originWarehouseId },
+      destination: { warehouseId: originWarehouseId.toUpperCase() },
+      expectedDuration: 90,
+    });
+    expect(sameWarehouse.error).toBeDefined();
+  });
+
+  it("requires a positive expected duration and rejects a manual distance", () => {
     expect(
       routeValidator.createSchema.validate({
-        originWarehouseId: "invalid-id",
-        destinationWarehouseId: "507f1f77bcf86cd799439012",
-        distance: 120,
-        expectedDuration: 8,
+        ...validCoordinateRoute,
+        expectedDuration: 0,
       }).error,
     ).toBeDefined();
 
     expect(
       routeValidator.createSchema.validate({
-        originWarehouseId: "507f1f77bcf86cd799439011",
-        destinationWarehouseId: "507f1f77bcf86cd799439012",
-        distance: 0,
-        expectedDuration: 8,
+        ...validCoordinateRoute,
+        distance: 10,
       }).error,
     ).toBeDefined();
-  });
-
-  it("rejects identical origin and destination warehouses (case-insensitive)", () => {
-    for (const destinationWarehouseId of [
-      "507f1f77bcf86cd799439011",
-      "507F1F77BCF86CD799439011",
-    ]) {
-      const result = routeValidator.createSchema.validate({
-        originWarehouseId: "507f1f77bcf86cd799439011",
-        destinationWarehouseId,
-        distance: 120,
-        expectedDuration: 8,
-      });
-
-      expect(result.error?.details[0]).toMatchObject({
-        type: "any.invalid",
-        message:
-          "Destination warehouse cannot be identical to origin warehouse",
-      });
-    }
   });
 });
 
 describe("routeValidator.updateSchema", () => {
-  it("requires at least one updatable field", () => {
+  it("requires at least one field", () => {
     const result = routeValidator.updateSchema.validate({});
 
     expect(result.error).toBeDefined();
     expect(result.error.details[0].type).toBe("object.min");
   });
 
-  it("accepts valid partial updates including a single warehouse ID", () => {
+  it("accepts partial endpoint and duration updates", () => {
     const result = routeValidator.updateSchema.validate({
-      distance: 150,
+      origin: { latitude: 10, longitude: 106 },
+      expectedDuration: 30,
     });
 
     expect(result.error).toBeUndefined();
-    expect(result.value).toMatchObject({ distance: 150 });
-
-    expect(
-      routeValidator.updateSchema.validate({
-        destinationWarehouseId: "507f1f77bcf86cd799439011",
-      }).error,
-    ).toBeUndefined();
   });
 
-  it("rejects identical origin and destination warehouses when both are provided", () => {
+  it("rejects identical endpoints when both are provided", () => {
     const result = routeValidator.updateSchema.validate({
-      originWarehouseId: "507f1f77bcf86cd799439011",
-      destinationWarehouseId: "507F1F77BCF86CD799439011",
+      origin: { latitude: 10, longitude: 106 },
+      destination: { latitude: 10, longitude: 106 },
     });
 
-    expect(result.error?.details[0]).toMatchObject({
-      type: "any.invalid",
-      message: "Destination warehouse cannot be identical to origin warehouse",
-    });
+    expect(result.error).toBeDefined();
+  });
+});
+
+describe("routeValidator.statusSchema", () => {
+  it("accepts supported statuses and rejects unknown ones", () => {
+    expect(
+      routeValidator.statusSchema.validate({ status: "active" }).error,
+    ).toBeUndefined();
+    expect(
+      routeValidator.statusSchema.validate({ status: "inactive" }).error,
+    ).toBeUndefined();
+    expect(
+      routeValidator.statusSchema.validate({ status: "archived" }).error,
+    ).toBeDefined();
+    expect(routeValidator.statusSchema.validate({}).error).toBeDefined();
   });
 });
 
 describe("routeValidator.querySchema", () => {
-  it("applies page defaults and accepts valid filters", () => {
-    const defaultResult = routeValidator.querySchema.validate({});
-    expect(defaultResult.error).toBeUndefined();
-    expect(defaultResult.value).toMatchObject({});
-
-    const validResult = routeValidator.querySchema.validate({
+  it("accepts valid filters", () => {
+    const result = routeValidator.querySchema.validate({
       page: 2,
       limit: 25,
-      originWarehouseId: "507f1f77bcf86cd799439011",
+      responsibleWarehouseId: originWarehouseId,
+      status: "active",
+      routeType: "point_to_point",
     });
-    expect(validResult.error).toBeUndefined();
+
+    expect(result.error).toBeUndefined();
   });
 
   it("rejects invalid filters", () => {
@@ -119,9 +147,14 @@ describe("routeValidator.querySchema", () => {
       routeValidator.querySchema.validate({ limit: 101 }).error,
     ).toBeDefined();
     expect(
-      routeValidator.querySchema.validate({
-        originWarehouseId: "bad-id",
-      }).error,
+      routeValidator.querySchema.validate({ status: "archived" }).error,
+    ).toBeDefined();
+    expect(
+      routeValidator.querySchema.validate({ routeType: "unknown" }).error,
+    ).toBeDefined();
+    expect(
+      routeValidator.querySchema.validate({ originWarehouseId: "bad-id" })
+        .error,
     ).toBeDefined();
   });
 });
@@ -129,9 +162,7 @@ describe("routeValidator.querySchema", () => {
 describe("routeValidator.paramSchema", () => {
   it("requires a valid Mongo ObjectId in routeId", () => {
     expect(
-      routeValidator.paramSchema.validate({
-        routeId: "507f1f77bcf86cd799439011",
-      }).error,
+      routeValidator.paramSchema.validate({ routeId: originWarehouseId }).error,
     ).toBeUndefined();
 
     expect(

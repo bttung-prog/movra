@@ -377,6 +377,8 @@ export const RECEIPT_MESSAGES = {
   NOT_AUTHORIZED_WAREHOUSE: "Bạn không có quyền tạo phiếu nhập cho kho này",
   ORDER_STATUS_INVALID: (status) =>
     `Không thể tạo phiếu nhập cho đơn hàng có trạng thái '${status}'`,
+  DIRECT_ORDER_NOT_ALLOWED:
+    "Đơn hàng chạy thẳng không đi qua kho nên không thể tạo phiếu nhập kho",
   QTY_MISMATCH: (quantity, orderQuantity) =>
     `Số lượng nhập (${quantity}) phải khớp với số lượng đơn hàng (${orderQuantity}). Hệ thống chưa hỗ trợ nhập một phần`,
   CATEGORY_MISMATCH: "Danh mục hàng hóa không khớp với danh mục của đơn hàng",
@@ -431,6 +433,8 @@ export const ISSUE_MESSAGES = {
     `Không thể xuất hàng cho chuyến đi có trạng thái '${status}'. Chuyến xe phải ở trạng thái 'planned' hoặc 'in_progress'`,
   ORDER_STATUS_NOT_STORED: (status) =>
     `Không thể xuất đơn hàng có trạng thái '${status}'. Chỉ có thể xuất các đơn hàng đang ở trạng thái 'stored' trong kho`,
+  DIRECT_ORDER_NOT_ALLOWED:
+    "Đơn hàng chạy thẳng không đi qua kho nên không thể tạo phiếu xuất kho",
   ORDER_NOT_ASSIGNED_TRIP:
     "Đơn hàng chưa được phân công vào chuyến xe nào bởi điều phối viên. Vui lòng phân công đơn hàng vào chuyến xe này trước",
   ORDER_ASSIGNED_DIFFERENT_TRIP:
@@ -497,6 +501,20 @@ export const ROUTE_MESSAGES = {
   ALREADY_DELETED: "Tuyến đường đã bị xóa",
   ALREADY_EXISTS: (origin, destination) =>
     `Tuyến đường từ '${origin}' đến '${destination}' đã tồn tại`,
+  RESPONSIBLE_WAREHOUSE_REQUIRED: "Kho phụ trách tuyến đường là bắt buộc",
+  WAREHOUSE_COORDINATES_REQUIRED: (warehouseName) =>
+    `Kho '${warehouseName}' chưa có toạ độ. Vui lòng cập nhật toạ độ kho trước khi tạo tuyến đường`,
+  ENDPOINT_COORDINATES_REQUIRED: (position) =>
+    `Điểm ${position} phải có toạ độ hợp lệ`,
+  ENDPOINT_NOT_IDENTICAL: "Điểm xuất phát và điểm đến không thể trùng nhau",
+  CANNOT_UPDATE_USED_ROUTE:
+    "Không thể cập nhật tuyến đường đã được sử dụng. Vui lòng tạo tuyến đường mới",
+  CANNOT_DELETE_USED_ROUTE:
+    "Không thể xóa tuyến đường đã được sử dụng. Vui lòng chuyển tuyến sang trạng thái ngừng sử dụng",
+  INVALID_STATUS: "Trạng thái tuyến đường không hợp lệ",
+  STATUS_UPDATE_SUCCESS: "Cập nhật trạng thái tuyến đường thành công",
+  DISPATCHER_INTER_WAREHOUSE_FORBIDDEN:
+    "Điều phối viên không có quyền tạo hoặc thay đổi tuyến trung chuyển giữa các kho. Vui lòng liên hệ quản trị viên",
   CANNOT_CHANGE_ORIGIN_WITH_TRIPS:
     "Không thể đổi kho đi vì chuyến gắn với tuyến không khớp kho đi mới",
   CANNOT_DELETE_ACTIVE_TRIPS: (count) =>
@@ -568,7 +586,12 @@ export const TRIP_MESSAGES = {
   VEHICLE_WAREHOUSE_MISMATCH: "Phương tiện phải thuộc cùng kho với chuyến đi",
   ROUTE_ORIGIN_WAREHOUSE_MISMATCH:
     "Kho vận hành của chuyến phải là kho đi của tuyến",
-  ROUTE_REQUIRED: "Chuyến giao hoặc trung chuyển phải có tuyến đường",
+  ROUTE_WAREHOUSE_MISMATCH:
+    "Kho phụ trách tuyến đường phải trùng với kho vận hành của chuyến",
+  ROUTE_TYPE_MISMATCH: (tripType) =>
+    `Tuyến đường không phù hợp với loại chuyến '${tripType}'`,
+  ROUTE_INACTIVE: "Tuyến đường đã ngừng sử dụng, không thể gán vào chuyến xe",
+  ROUTE_REQUIRED: "Chuyến xe phải có tuyến đường",
   ROUTE_HAS_ORDERS: "Không thể đổi tuyến vì chuyến đã có đơn hàng khác tuyến",
   TOTAL_ORDER_SYSTEM_MANAGED: "Tổng số đơn của chuyến được hệ thống tự tính",
   CANNOT_COMPLETE_ACTIVE_ORDERS: (count) =>
@@ -705,6 +728,18 @@ export const ORDER_MESSAGES = {
   ORDER_NOT_ASSIGNED: "Đơn hàng chưa được gán vào chuyến xe nào",
   ORDER_TRIP_TYPE_MISMATCH:
     "Đơn hàng chưa nhập kho phải được gán vào chuyến lấy hàng; đơn đã nhập kho chỉ được gán vào chuyến giao hoặc trung chuyển",
+  DIRECT_TRIP_SINGLE_ORDER:
+    "Chuyến chạy thẳng chỉ được gán duy nhất 1 đơn hàng",
+  DIRECT_TRIP_ORDER_MISMATCH:
+    "Chuyến chạy thẳng chỉ nhận đơn hàng có hình thức vận chuyển trực tiếp",
+  DIRECT_ORDER_TRIP_MISMATCH:
+    "Đơn hàng chạy thẳng chỉ được gán vào chuyến chạy thẳng",
+  DIRECT_TRIP_CANNOT_CANCEL_WITH_PICKED_UP:
+    "Không thể hủy chuyến chạy thẳng khi đơn hàng đã được lấy. Vui lòng giao hàng hoặc báo giao thất bại trước",
+  DIRECT_ROUTE_LOCATION_MISMATCH:
+    "Tuyến của chuyến chạy thẳng không khớp với điểm lấy/điểm giao của đơn hàng",
+  DIRECT_ORDER_LOCATIONS_REQUIRED:
+    "Đơn hàng chạy thẳng phải có toạ độ điểm lấy và điểm giao để đối chiếu với tuyến",
   PICKUP_TRIP_REQUIRED:
     "Chỉ có thể xác nhận lấy hàng cho đơn thuộc chuyến lấy hàng",
   PICKUP_TRIP_NOT_IN_PROGRESS:

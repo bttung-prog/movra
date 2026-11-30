@@ -4,6 +4,7 @@ import { ROLES } from "../../constants/roles.js";
 import { TRIP_TYPES } from "../../constants/tripTypes.js";
 import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
 import { ISSUE_STATUSES } from "../../constants/issueStatuses.js";
+import { SHIPPING_MODES } from "../../constants/shippingModes.js";
 import {
   INVENTORY_STATUSES,
   INVENTORY_CONDITIONS,
@@ -59,6 +60,11 @@ const create = async (
   }
 
   const order = await orderService.getById(orderId, true);
+
+  if (order.shippingMode === SHIPPING_MODES.DIRECT) {
+    throw new ApiError(400, ISSUE_MESSAGES.DIRECT_ORDER_NOT_ALLOWED);
+  }
+
   if (order.status !== "stored") {
     throw new ApiError(
       400,

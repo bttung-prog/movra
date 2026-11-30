@@ -99,7 +99,7 @@ const create = async ({
   plannedEnd,
   user = null,
 }) => {
-  if (type === TRIP_TYPES.TRANSFER && !routeId) {
+  if (!routeId) {
     throw new ApiError(400, TRIP_MESSAGES.ROUTE_REQUIRED);
   }
 
@@ -120,9 +120,8 @@ const create = async ({
   checkWarehouseAccess(driver.warehouseId, user);
 
   const warehouseId = driver.warehouseId?._id || driver.warehouseId;
-  if (route) {
-    tripAccess.validateRouteOriginWarehouse(route, warehouseId);
-  }
+  tripAccess.assertRouteActive(route);
+  tripAccess.validateRouteForTrip(route, { warehouseId, tripType: type });
 
   const vehicleWarehouseId = vehicle.warehouseId?._id || vehicle.warehouseId;
   if (
@@ -474,30 +473,38 @@ const updateById = async (tripId, updateData, user = null) => {
   }
 
   const effectiveType = updateData.type || existingTrip.type;
-  if (effectiveType === TRIP_TYPES.TRANSFER) {
-    const effectiveRouteId =
-      updateData.routeId !== undefined
-        ? updateData.routeId
-        : existingTrip.routeId;
-    if (!effectiveRouteId) {
-      throw new ApiError(400, TRIP_MESSAGES.ROUTE_REQUIRED);
-    }
+  const existingRouteId =
+    existingTrip.routeId?._id || existingTrip.routeId || null;
+  const effectiveRouteId =
+    updateData.routeId !== undefined ? updateData.routeId : existingRouteId;
+
+  if (!effectiveRouteId) {
+    throw new ApiError(400, TRIP_MESSAGES.ROUTE_REQUIRED);
   }
 
-  if (updateData.routeId) {
-    const route = await routeService.getById(updateData.routeId);
+  const routeChanged =
+    updateData.routeId !== undefined &&
+    String(updateData.routeId) !== String(existingRouteId);
+
+  if (routeChanged || updateData.type !== undefined) {
+    const route = await routeService.getById(effectiveRouteId);
     const operationalWarehouseId =
       existingTrip.warehouseId ||
       existingTrip.driverId?.warehouseId?._id ||
       existingTrip.driverId?.warehouseId;
-    tripAccess.validateRouteOriginWarehouse(route, operationalWarehouseId);
+
+    tripAccess.assertRouteActive(route);
+    tripAccess.validateRouteForTrip(route, {
+      warehouseId: operationalWarehouseId,
+      tripType: effectiveType,
+    });
   }
 
-  if (updateData.routeId) {
+  if (routeChanged) {
     const mismatchedOrders =
       await orderAssignmentService.countRouteMismatchesByTripId(
         tripId,
-        updateData.routeId,
+        effectiveRouteId,
       );
     if (mismatchedOrders > 0) {
       throw new ApiError(400, TRIP_MESSAGES.ROUTE_HAS_ORDERS);

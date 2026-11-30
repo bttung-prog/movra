@@ -146,7 +146,10 @@ const reassign = async (
     const routeId = trip.routeId?._id || trip.routeId;
     if (routeId) {
       const route = await routeService.getById(routeId);
-      tripAccess.validateRouteOriginWarehouse(route, driverWarehouseId);
+      tripAccess.validateRouteForTrip(route, {
+        warehouseId: driverWarehouseId,
+        tripType: trip.type,
+      });
     }
 
     if (driver.status !== USER_STATUSES.ACTIVE) {

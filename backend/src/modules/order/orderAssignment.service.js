@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 import { ROLES } from "../../constants/roles.js";
+import { SHIPPING_MODES } from "../../constants/shippingModes.js";
 import { TRIP_TYPES } from "../../constants/tripTypes.js";
 import { TRIP_STATUSES } from "../../constants/tripStatuses.js";
 import {
@@ -12,9 +13,14 @@ import {
   WAREHOUSE_MESSAGES,
 } from "../../constants/messages.js";
 import { CM3_PER_M3 } from "../../constants/pricingUnits.js";
+import { DIRECT_ROUTE_MATCH_TOLERANCE_KM } from "../../constants/routeMatching.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import { getActorUserId } from "../../utils/actor.util.js";
+import {
+  calculateHaversineDistanceKm,
+  hasValidCoordinates,
+} from "../../utils/distance.util.js";
 
 import tripService from "../trip/trip.service.js";
 import tripNotificationService from "../trip/tripNotification.service.js";
@@ -151,6 +157,43 @@ const countRouteMismatchesByTripId = (tripId, routeId) => {
   return orderRepository.countRouteMismatchesByTripId(tripId, routeId);
 };
 
+const assertDirectOrderMatchesRoute = (order, trip) => {
+  if (trip?.type !== TRIP_TYPES.DIRECT) return;
+
+  const pickupLocation = order.pickupLocation;
+  const deliveryLocation = order.deliveryLocation;
+
+  if (
+    !hasValidCoordinates(pickupLocation) ||
+    !hasValidCoordinates(deliveryLocation)
+  ) {
+    throw new ApiError(400, ORDER_MESSAGES.DIRECT_ORDER_LOCATIONS_REQUIRED);
+  }
+
+  const routeOrigin = trip.routeId?.origin;
+  const routeDestination = trip.routeId?.destination;
+
+  if (
+    !hasValidCoordinates(routeOrigin) ||
+    !hasValidCoordinates(routeDestination)
+  ) {
+    throw new ApiError(400, ORDER_MESSAGES.DIRECT_ROUTE_LOCATION_MISMATCH);
+  }
+
+  const pickupGapKm = calculateHaversineDistanceKm(pickupLocation, routeOrigin);
+  const deliveryGapKm = calculateHaversineDistanceKm(
+    deliveryLocation,
+    routeDestination,
+  );
+
+  if (
+    pickupGapKm > DIRECT_ROUTE_MATCH_TOLERANCE_KM ||
+    deliveryGapKm > DIRECT_ROUTE_MATCH_TOLERANCE_KM
+  ) {
+    throw new ApiError(400, ORDER_MESSAGES.DIRECT_ROUTE_LOCATION_MISMATCH);
+  }
+};
+
 const getByTripId = async ({
   tripId,
   page = 1,
@@ -201,13 +244,33 @@ const assignOrdersToTrip = async ({ tripId, orderIds = [] }, user = null) => {
     throw new ApiError(404, ORDER_MESSAGES.ORDERS_NOT_FOUND);
   }
 
-  const isOrderAssignable = (order, targetTrip) =>
-    targetTrip.type === TRIP_TYPES.PICKUP
+  const isOrderAssignable = (order, targetTrip) => {
+    const isDirectOrder = order.shippingMode === SHIPPING_MODES.DIRECT;
+
+    if (targetTrip.type === TRIP_TYPES.DIRECT) {
+      return (
+        isDirectOrder && PICKUP_ASSIGNABLE_ORDER_STATUSES.includes(order.status)
+      );
+    }
+
+    if (isDirectOrder) {
+      return false;
+    }
+
+    return targetTrip.type === TRIP_TYPES.PICKUP
       ? PICKUP_ASSIGNABLE_ORDER_STATUSES.includes(order.status)
       : order.status === ORDER_STATUSES.STORED;
+  };
   const invalidOrder = orders.find((order) => !isOrderAssignable(order, trip));
   if (invalidOrder) {
     throw new ApiError(400, ORDER_MESSAGES.ORDER_TRIP_TYPE_MISMATCH);
+  }
+
+  if (
+    trip.type === TRIP_TYPES.DIRECT &&
+    (orders.length > 1 || Number(trip.totalOrder || 0) > 0)
+  ) {
+    throw new ApiError(400, ORDER_MESSAGES.DIRECT_TRIP_SINGLE_ORDER);
   }
 
   const orderTripIds = orders
@@ -239,6 +302,8 @@ const assignOrdersToTrip = async ({ tripId, orderIds = [] }, user = null) => {
     ) {
       throw new ApiError(400, WAREHOUSE_MESSAGES.ACCESS_DENIED);
     }
+
+    assertDirectOrderMatchesRoute(order, trip);
 
     const orderDestinationWarehouseId =
       order.destinationWarehouseId?._id || order.destinationWarehouseId;
@@ -286,6 +351,13 @@ const assignOrdersToTrip = async ({ tripId, orderIds = [] }, user = null) => {
     if (currentOrders.length !== orderIds.length) {
       throw new ApiError(404, ORDER_MESSAGES.ORDERS_NOT_FOUND);
     }
+
+    if (
+      currentTrip.type === TRIP_TYPES.DIRECT &&
+      (currentOrders.length > 1 || Number(currentTrip.totalOrder || 0) > 0)
+    ) {
+      throw new ApiError(400, ORDER_MESSAGES.DIRECT_TRIP_SINGLE_ORDER);
+    }
     const currentOrderTripIds = currentOrders
       .map((order) => order.tripId?._id || order.tripId)
       .filter(Boolean);
@@ -325,6 +397,8 @@ const assignOrdersToTrip = async ({ tripId, orderIds = [] }, user = null) => {
       ) {
         throw new ApiError(400, WAREHOUSE_MESSAGES.ACCESS_DENIED);
       }
+
+      assertDirectOrderMatchesRoute(order, currentTrip);
 
       const currentOrderDestinationWarehouseId =
         order.destinationWarehouseId?._id || order.destinationWarehouseId;
@@ -523,13 +597,21 @@ const unassignOrdersFromTrip = async ({ orderIds = [] }, user = null) => {
         sourceTrip.warehouseId ||
         sourceTrip.driverId?.warehouseId?._id ||
         sourceTrip.driverId?.warehouseId;
+      const isDirectTrip = sourceTrip.type === TRIP_TYPES.DIRECT;
       const updateData =
         order.status === ORDER_STATUSES.STORED
           ? { tripId: null }
           : [ORDER_STATUSES.FAILED, ORDER_STATUSES.RETURNED].includes(
                 order.status,
               )
-            ? { tripId: null, status: ORDER_STATUSES.STORED }
+            ? {
+                tripId: null,
+                status: isDirectTrip
+                  ? order.pickedUpAt
+                    ? ORDER_STATUSES.RETURNED
+                    : ORDER_STATUSES.CREATED
+                  : ORDER_STATUSES.STORED,
+              }
             : { tripId: null, status: ORDER_STATUSES.CREATED };
       if (!order.warehouseId) {
         updateData.warehouseId = tripWarehouseId;
@@ -606,6 +688,64 @@ const handleOrdersOnTripCompletion = async (
   const tripId = trip._id || trip;
   const tripType = trip.type;
   const actorId = getActorUserId(user);
+
+  if (tripType === TRIP_TYPES.DIRECT) {
+    const failedOrders = await orderRepository.findRawByFilter(
+      {
+        tripId,
+        status: { $in: [ORDER_STATUSES.FAILED, ORDER_STATUSES.RETURNED] },
+        deletedAt: null,
+      },
+      session,
+    );
+    if (failedOrders.length === 0) {
+      return;
+    }
+
+    const getNextStatus = (order) => {
+      if (order.status === ORDER_STATUSES.RETURNED) {
+        return ORDER_STATUSES.RETURNED;
+      }
+
+      return order.pickedUpAt
+        ? ORDER_STATUSES.RETURNED
+        : ORDER_STATUSES.CREATED;
+    };
+
+    for (const order of failedOrders) {
+      await orderRepository.updateMany(
+        { _id: order._id, tripId },
+        { tripId: null, status: getNextStatus(order) },
+        session,
+      );
+    }
+
+    await orderTrackingLogRepository.insertMany(
+      failedOrders.map((order) => {
+        const nextStatus = getNextStatus(order);
+
+        return {
+          orderId: order._id,
+          tripId,
+          status: nextStatus,
+          notes:
+            nextStatus === ORDER_STATUSES.CREATED
+              ? "Chuyến chạy thẳng kết thúc, đơn hàng lấy không thành công được trả về chờ điều phối"
+              : "Chuyến chạy thẳng kết thúc, đơn hàng không giao được chuyển trạng thái chuyển hoàn",
+          changedBy: actorId,
+        };
+      }),
+      session,
+    );
+
+    return {
+      statusChanges: failedOrders.map((order) => ({
+        order,
+        oldStatus: order.status,
+        newStatus: getNextStatus(order),
+      })),
+    };
+  }
 
   if (tripType === TRIP_TYPES.PICKUP) {
     const failedOrders = await orderRepository.findRawByFilter(
@@ -729,10 +869,33 @@ const handleOrdersOnTripCancellation = async (
     return;
   }
 
-  const nextStatus =
-    tripType === TRIP_TYPES.PICKUP
-      ? ORDER_STATUSES.CREATED
-      : ORDER_STATUSES.STORED;
+  let nextStatus;
+
+  if (tripType === TRIP_TYPES.DIRECT) {
+    const pickedUpStatuses = [
+      ORDER_STATUSES.PICKED_UP,
+      ORDER_STATUSES.OUT_FOR_DELIVERY,
+      ORDER_STATUSES.DELIVERY_SCHEDULED,
+      ORDER_STATUSES.TRANSPORTING,
+    ];
+    const hasPickedUpOrder = orders.some(
+      (order) => order.pickedUpAt || pickedUpStatuses.includes(order.status),
+    );
+
+    if (hasPickedUpOrder) {
+      throw new ApiError(
+        400,
+        ORDER_MESSAGES.DIRECT_TRIP_CANNOT_CANCEL_WITH_PICKED_UP,
+      );
+    }
+
+    nextStatus = ORDER_STATUSES.CREATED;
+  } else {
+    nextStatus =
+      tripType === TRIP_TYPES.PICKUP
+        ? ORDER_STATUSES.CREATED
+        : ORDER_STATUSES.STORED;
+  }
 
   await orderRepository.updateMany(
     { _id: { $in: orders.map((order) => order._id) }, tripId },
