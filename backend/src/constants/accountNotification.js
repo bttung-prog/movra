@@ -8,6 +8,7 @@ const ROLE_LABELS = {
   driver: "Tài xế",
   dispatcher: "Điều phối viên",
   accountant: "Kế toán",
+  fleet_manager: "Quản lý đội xe",
   warehouse_staff: "Nhân viên kho",
 };
 
@@ -17,6 +18,6 @@ export const ACCOUNT_NOTIFICATION_TEMPLATES = {
   [ACCOUNT_NOTIFICATION_EVENTS.ACCOUNT_ROLE_CHANGED]: {
     title: "Vai trò tài khoản đã thay đổi",
     message: ({ previousRole, role }) =>
-      `Vai trò tài khoản của bạn đã được thay đổi từ ${getRoleLabel(previousRole)} sang ${getRoleLabel(role)}.`,
+      `Vai trò tài khoản của bạn đã được thay đổi từ ${getRoleLabel(previousRole)} thành ${getRoleLabel(role)}.`,
   },
 };

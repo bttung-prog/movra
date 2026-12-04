@@ -3,6 +3,7 @@ import logger from "../../configs/logger.js";
 import { ROLES } from "../../constants/roles.js";
 import { VEHICLE_STATUSES } from "../../constants/vehicleStatuses.js";
 
+import fleetManagerRepository from "../fleetManager/fleetManager.repository.js";
 import userRepository from "../user/user.repository.js";
 import vehicleRepository from "./vehicle.repository.js";
 import vehicleNotificationService from "./vehicleNotification.service.js";
@@ -48,21 +49,40 @@ export const buildVehicleExpiryPhases = ({ vehicle, now }) => {
   return phases;
 };
 
-const getAdminUserIds = async () => {
-  try {
-    return await userRepository.findActiveUserIdsByRole(ROLES.ADMIN);
-  } catch (error) {
-    logger.error("Failed to resolve admins for vehicle expiry notifications", {
-      error: error.message,
-    });
-    return [];
-  }
+const getRecipientUserIds = async () => {
+  const [fleetManagerIds, adminIds] = await Promise.all([
+    fleetManagerRepository.findActiveUserIds().catch((error) => {
+      logger.error(
+        "Failed to resolve fleet managers for vehicle expiry notifications",
+        { error: error.message },
+      );
+      return [];
+    }),
+
+    userRepository.findActiveUserIdsByRole(ROLES.ADMIN).catch((error) => {
+      logger.error(
+        "Failed to resolve admins for vehicle expiry notifications",
+        {
+          error: error.message,
+        },
+      );
+      return [];
+    }),
+  ]);
+
+  return [
+    ...new Set(
+      [...(fleetManagerIds || []), ...(adminIds || [])]
+        .map((id) => String(id))
+        .filter(Boolean),
+    ),
+  ];
 };
 
 const processVehicleExpiryReminders = async ({ now = new Date() } = {}) => {
   const targetDate = addDays(now, REMINDER_DAYS);
   const vehicles = await vehicleRepository.findExpiryCandidates(targetDate);
-  const adminUserIds = await getAdminUserIds();
+  const recipientUserIds = await getRecipientUserIds();
 
   let scannedCount = 0;
   let notificationCount = 0;
@@ -83,7 +103,7 @@ const processVehicleExpiryReminders = async ({ now = new Date() } = {}) => {
       notificationCount +=
         await vehicleNotificationService.notifyVehicleDocumentExpiry({
           vehicle,
-          adminUserIds,
+          recipientUserIds,
           ...phase,
         });
     }

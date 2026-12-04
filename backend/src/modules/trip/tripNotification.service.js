@@ -10,6 +10,8 @@ import {
   getReferenceIdString,
 } from "../../utils/actor.util.js";
 
+import dispatcherRepository from "../dispatcher/dispatcher.repository.js";
+import fleetManagerRepository from "../fleetManager/fleetManager.repository.js";
 import notificationService from "../notification/notification.service.js";
 
 const normalizeId = (value) => {
@@ -34,12 +36,50 @@ const getVehicleId = (trip) => {
   return vehicle?._id || vehicle || null;
 };
 
-const buildEventKey = ({ tripId, event, driverUserId, action }) => {
+const getFleetManagerUserIds = async (_trip = null) => {
+  try {
+    const userIds = await fleetManagerRepository.findActiveUserIds();
+    return [
+      ...new Set((userIds || []).map((id) => normalizeId(id)).filter(Boolean)),
+    ];
+  } catch (error) {
+    logger.error("Failed to resolve fleet managers for trip notifications", {
+      error: error.message,
+    });
+    return [];
+  }
+};
+
+const getDispatcherUserIdsByWarehouse = async (warehouseId) => {
+  const normalizedWarehouseId = normalizeId(warehouseId);
+  if (!normalizedWarehouseId) return [];
+
+  try {
+    const dispatchers = await dispatcherRepository.findActiveByWarehouseId(
+      normalizedWarehouseId,
+    );
+    return [
+      ...new Set(
+        (dispatchers || [])
+          .map((dispatcher) => normalizeId(dispatcher?.userId))
+          .filter(Boolean),
+      ),
+    ];
+  } catch (error) {
+    logger.error("Failed to resolve dispatchers for trip notifications", {
+      warehouseId: normalizedWarehouseId,
+      error: error.message,
+    });
+    return [];
+  }
+};
+
+const buildEventKey = ({ tripId, event, recipientUserId, action }) => {
   if (event === TRIP_NOTIFICATION_EVENTS.TRIP_ORDERS_UPDATED) {
     return `trip:${tripId}:orders:${action}`;
   }
 
-  return `trip:${tripId}:${event}:${driverUserId}`;
+  return `trip:${tripId}:${event}:${recipientUserId}`;
 };
 
 const buildTripNotification = ({
@@ -84,7 +124,7 @@ const buildTripNotification = ({
       eventKey: buildEventKey({
         tripId,
         event,
-        driverUserId: userId,
+        recipientUserId: userId,
         action,
       }),
     },
@@ -107,6 +147,43 @@ const sendNotifications = async (notifications = []) => {
   }
 };
 
+const notifyTripFleetRequested = async ({ trip, actor = null }) => {
+  const tripId = getTripId(trip);
+  if (!tripId) return [];
+
+  const template =
+    TRIP_NOTIFICATION_TEMPLATES[TRIP_NOTIFICATION_EVENTS.TRIP_FLEET_REQUESTED];
+  if (!template) return [];
+
+  const actorUserId = normalizeId(getActorUserId(actor));
+  const fleetManagerUserIds = await getFleetManagerUserIds(trip);
+
+  const notifications = fleetManagerUserIds
+    .filter((userId) => userId !== actorUserId)
+    .map((userId) => ({
+      userId,
+      title: template.title,
+      message: template.message({ trip }),
+      type: "TRIP_UPDATE",
+      data: {
+        tripId,
+        tripCode: trip?.tripCode || "",
+        warehouseId: normalizeId(trip?.warehouseId),
+        plannedStart: trip?.plannedStart || null,
+        action: "fleet_requested",
+        event: TRIP_NOTIFICATION_EVENTS.TRIP_FLEET_REQUESTED,
+        eventKey: buildEventKey({
+          tripId,
+          event: TRIP_NOTIFICATION_EVENTS.TRIP_FLEET_REQUESTED,
+          recipientUserId: userId,
+          action: "fleet_requested",
+        }),
+      },
+    }));
+
+  return sendNotifications(notifications);
+};
+
 const notifyTripAssigned = async ({
   trip,
   driver,
@@ -124,6 +201,69 @@ const notifyTripAssigned = async ({
   });
 
   return sendNotifications([notification]);
+};
+
+const notifyTripFleetAssigned = async ({
+  trip,
+  driver,
+  vehicle = null,
+  actor = null,
+  orderCount = 0,
+}) => {
+  const tripId = getTripId(trip);
+  if (!tripId) return [];
+
+  const actorUserId = normalizeId(getActorUserId(actor));
+  const notifications = [];
+
+  const driverNotification = buildTripNotification({
+    trip,
+    driver,
+    actorUserId,
+    event: TRIP_NOTIFICATION_EVENTS.TRIP_ASSIGNED,
+    action: "assigned",
+    orderCount,
+  });
+  if (driverNotification) {
+    notifications.push(driverNotification);
+  }
+
+  const template =
+    TRIP_NOTIFICATION_TEMPLATES[TRIP_NOTIFICATION_EVENTS.TRIP_FLEET_ASSIGNED];
+  const dispatcherUserIds = await getDispatcherUserIdsByWarehouse(
+    trip?.warehouseId,
+  );
+
+  if (template && dispatcherUserIds.length > 0) {
+    for (const userId of dispatcherUserIds) {
+      if (userId === actorUserId) continue;
+      notifications.push({
+        userId,
+        title: template.title,
+        message: template.message({ trip, vehicle, driver }),
+        type: "TRIP_UPDATE",
+        data: {
+          tripId,
+          tripCode: trip?.tripCode || "",
+          warehouseId: normalizeId(trip?.warehouseId),
+          vehicleId: getVehicleId(trip) || normalizeId(vehicle),
+          driverId: getDriverId(driver),
+          plannedStart: trip?.plannedStart || null,
+          orderCount: Number.isFinite(orderCount) ? orderCount : 0,
+          action: "fleet_assigned",
+          event: TRIP_NOTIFICATION_EVENTS.TRIP_FLEET_ASSIGNED,
+          eventKey: buildEventKey({
+            tripId,
+            event: TRIP_NOTIFICATION_EVENTS.TRIP_FLEET_ASSIGNED,
+            recipientUserId: userId,
+            action: "fleet_assigned",
+          }),
+        },
+      });
+    }
+  }
+
+  return sendNotifications(notifications);
 };
 
 const notifyTripReassigned = async ({
@@ -191,7 +331,9 @@ const notifyTripOrdersUpdated = async ({
 };
 
 export default {
+  notifyTripFleetRequested,
   notifyTripAssigned,
+  notifyTripFleetAssigned,
   notifyTripReassigned,
   notifyTripOrdersUpdated,
 };

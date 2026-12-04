@@ -26,14 +26,8 @@ const expenseIdParamSchema = Joi.object({
 });
 
 const createTripSchema = Joi.object({
-  vehicleId: Joi.string().pattern(objectIdPattern).required().messages({
-    "any.required": "Vehicle ID is required",
-    "string.pattern.base": "Vehicle ID must be a valid MongoDB ObjectId",
-  }),
-
-  driverId: Joi.string().pattern(objectIdPattern).required().messages({
-    "any.required": "Driver ID is required",
-    "string.pattern.base": "Driver ID must be a valid MongoDB ObjectId",
+  warehouseId: Joi.string().pattern(objectIdPattern).optional().messages({
+    "string.pattern.base": "Warehouse ID must be a valid MongoDB ObjectId",
   }),
 
   routeId: Joi.string().pattern(objectIdPattern).required().messages({
@@ -135,17 +129,38 @@ const queryTripSchema = Joi.object({
   }),
 
   status: Joi.string()
-    .valid("planned", "in_progress", "completed", "cancelled")
+    .valid(
+      "pending_assignment",
+      "planned",
+      "in_progress",
+      "completed",
+      "cancelled",
+    )
     .optional(),
 
   type: Joi.string()
     .valid(...Object.values(TRIP_TYPES))
     .optional(),
 
+  warehouseId: Joi.string().pattern(objectIdPattern).optional(),
   vehicleId: Joi.string().pattern(objectIdPattern).optional(),
   driverId: Joi.string().pattern(objectIdPattern).optional(),
   routeId: Joi.string().pattern(objectIdPattern).optional(),
   tripCode: Joi.string().trim().optional(),
+});
+
+const assignFleetSchema = Joi.object({
+  driverId: Joi.string().pattern(objectIdPattern).required().messages({
+    "any.required": "Driver ID is required",
+    "string.pattern.base": "Driver ID must be a valid MongoDB ObjectId",
+  }),
+
+  vehicleId: Joi.string().pattern(objectIdPattern).required().messages({
+    "any.required": "Vehicle ID is required",
+    "string.pattern.base": "Vehicle ID must be a valid MongoDB ObjectId",
+  }),
+
+  reason: Joi.string().trim().allow("", null).optional(),
 });
 
 const reassignSchema = Joi.object({
@@ -280,6 +295,7 @@ export default {
   updateTripSchema,
   queryTripSchema,
 
+  assignFleetSchema,
   reassignSchema,
 
   createTrackingLogSchema,

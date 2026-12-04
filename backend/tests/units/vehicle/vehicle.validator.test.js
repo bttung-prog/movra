@@ -5,7 +5,6 @@ import vehicleValidator from "../../../src/modules/vehicle/vehicle.validator.js"
 const validVehiclePayload = {
   plateNumber: "  51A-123.45  ",
   vehicleTypeId: "507f1f77bcf86cd799439011",
-  warehouseId: "507f1f77bcf86cd799439012",
   brand: "  Toyota ",
   model: "  Hilux ",
   yearManufactured: 2022,
@@ -37,7 +36,7 @@ describe("vehicleValidator.createSchema", () => {
 
   it.each([
     ["invalid vehicle type ID", { vehicleTypeId: "type-1" }],
-    ["invalid warehouse ID", { warehouseId: "warehouse-1" }],
+    ["unknown warehouse ID", { warehouseId: "507f1f77bcf86cd799439012" }],
     ["year before 1900", { yearManufactured: 1899 }],
     ["fractional manufacture year", { yearManufactured: 2020.5 }],
     ["non-positive weight capacity", { capacityWeight: 0 }],
@@ -52,15 +51,6 @@ describe("vehicleValidator.createSchema", () => {
       }).error,
     ).toBeDefined();
   });
-
-  it("allows an unassigned warehouse", () => {
-    expect(
-      vehicleValidator.createSchema.validate({
-        ...validVehiclePayload,
-        warehouseId: null,
-      }).error,
-    ).toBeUndefined();
-  });
 });
 
 describe("vehicleValidator.updateSchema", () => {
@@ -70,15 +60,9 @@ describe("vehicleValidator.updateSchema", () => {
     ).toBe("object.min");
   });
 
-  it("accepts clearing a warehouse assignment", () => {
-    expect(
-      vehicleValidator.updateSchema.validate({ warehouseId: null }).error,
-    ).toBeUndefined();
-  });
-
   it.each([
     ["invalid vehicle type ID", { vehicleTypeId: "type-1" }],
-    ["invalid warehouse ID", { warehouseId: "warehouse-1" }],
+    ["unknown warehouse ID", { warehouseId: "507f1f77bcf86cd799439012" }],
     ["invalid manufacture year", { yearManufactured: 1890 }],
     ["non-positive weight capacity", { capacityWeight: 0 }],
   ])("rejects %s", (_case, update) => {

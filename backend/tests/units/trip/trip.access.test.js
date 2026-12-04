@@ -8,18 +8,11 @@ import {
 
 const mocks = vi.hoisted(() => ({
   getDriverByUserId: vi.fn(),
-  getVehicleById: vi.fn(),
 }));
 
 vi.mock("../../../src/modules/driver/driver.service.js", () => ({
   default: {
     getByUserId: mocks.getDriverByUserId,
-  },
-}));
-
-vi.mock("../../../src/modules/vehicle/vehicle.service.js", () => ({
-  default: {
-    getById: mocks.getVehicleById,
   },
 }));
 
@@ -60,6 +53,19 @@ describe("tripAccess driver identity", () => {
       statusCode: 403,
       message: TRIP_MESSAGES.NOT_ASSIGNED_DRIVER,
     });
+  });
+
+  it("rejects a driver when trip has no assigned driver yet", async () => {
+    await expect(
+      tripAccess.assertTripWarehouseAccess(
+        { _id: "trip-1", driverId: null },
+        driverUser,
+      ),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      message: TRIP_MESSAGES.NOT_ASSIGNED_DRIVER,
+    });
+    expect(mocks.getDriverByUserId).not.toHaveBeenCalled();
   });
 
   it("scopes trip filters using the token userId", async () => {
@@ -105,42 +111,35 @@ describe("tripAccess driver identity", () => {
   });
 });
 
-describe("tripAccess dispatcher vehicle scope", () => {
+describe("tripAccess dispatcher and fleet manager scope", () => {
   const dispatcherUser = {
     role: ROLES.DISPATCHER,
     warehouseId: "warehouse-1",
   };
+  const fleetManagerUser = {
+    role: ROLES.FLEET_MANAGER,
+    userId: "fm-user-1",
+  };
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.getVehicleById.mockResolvedValue({
-      _id: "vehicle-1",
-      warehouseId: "warehouse-1",
-    });
-  });
-
-  it("uses the populated vehicle warehouse without querying the vehicle service", async () => {
+  it("allows dispatcher access to trips belonging to their warehouse", async () => {
     await expect(
       tripAccess.assertTripWarehouseAccess(
         {
           _id: "trip-1",
           warehouseId: "warehouse-1",
-          vehicleId: { _id: "vehicle-1", warehouseId: "warehouse-1" },
+          vehicleId: { _id: "vehicle-1" },
         },
         dispatcherUser,
       ),
     ).resolves.toBeUndefined();
-
-    expect(mocks.getVehicleById).not.toHaveBeenCalled();
   });
 
-  it("rejects a populated vehicle belonging to another warehouse", async () => {
+  it("rejects dispatcher access to trips belonging to another warehouse", async () => {
     await expect(
       tripAccess.assertTripWarehouseAccess(
         {
           _id: "trip-1",
-          warehouseId: "warehouse-1",
-          vehicleId: { _id: "vehicle-1", warehouseId: "warehouse-2" },
+          warehouseId: "warehouse-2",
         },
         dispatcherUser,
       ),
@@ -148,24 +147,31 @@ describe("tripAccess dispatcher vehicle scope", () => {
       statusCode: 403,
       message: WAREHOUSE_MESSAGES.ACCESS_DENIED,
     });
-    expect(mocks.getVehicleById).not.toHaveBeenCalled();
   });
 
-  it("falls back to the vehicle service when the vehicle is not populated", async () => {
+  it("scopes dispatcher queries strictly by trip warehouseId", async () => {
+    const filter = await tripAccess.scopeTripFilter(
+      { deletedAt: null },
+      dispatcherUser,
+    );
+
+    expect(filter).toEqual({
+      $and: [{ deletedAt: null }, { warehouseId: "warehouse-1" }],
+    });
+  });
+
+  it("allows fleet managers unrestricted access across all warehouse trips", async () => {
     await expect(
       tripAccess.assertTripWarehouseAccess(
-        {
-          _id: "trip-1",
-          warehouseId: "warehouse-1",
-          vehicleId: "vehicle-1",
-        },
-        dispatcherUser,
+        { _id: "trip-1", warehouseId: "warehouse-2" },
+        fleetManagerUser,
       ),
     ).resolves.toBeUndefined();
 
-    expect(mocks.getVehicleById).toHaveBeenCalledWith(
-      "vehicle-1",
-      dispatcherUser,
+    const filter = await tripAccess.scopeTripFilter(
+      { deletedAt: null, status: "pending_assignment" },
+      fleetManagerUser,
     );
+    expect(filter).toEqual({ deletedAt: null, status: "pending_assignment" });
   });
 });

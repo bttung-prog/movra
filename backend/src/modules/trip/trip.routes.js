@@ -20,21 +20,39 @@ tripRouter.post(
 
 tripRouter.get(
   "/",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.ACCOUNTANT, ROLES.DRIVER),
+  authorize(
+    ROLES.ADMIN,
+    ROLES.DISPATCHER,
+    ROLES.FLEET_MANAGER,
+    ROLES.ACCOUNTANT,
+    ROLES.DRIVER,
+  ),
   validate(tripValidator.queryTripSchema, "query"),
   tripController.getAll,
 );
 
 tripRouter.get(
   "/code/:tripCode",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.ACCOUNTANT, ROLES.DRIVER),
+  authorize(
+    ROLES.ADMIN,
+    ROLES.DISPATCHER,
+    ROLES.FLEET_MANAGER,
+    ROLES.ACCOUNTANT,
+    ROLES.DRIVER,
+  ),
   validate(tripValidator.tripCodeParamSchema, "params"),
   tripController.getByCode,
 );
 
 tripRouter.get(
   "/:tripId",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.ACCOUNTANT, ROLES.DRIVER),
+  authorize(
+    ROLES.ADMIN,
+    ROLES.DISPATCHER,
+    ROLES.FLEET_MANAGER,
+    ROLES.ACCOUNTANT,
+    ROLES.DRIVER,
+  ),
   validate(tripValidator.tripIdParamSchema, "params"),
   tripController.getById,
 );
@@ -62,8 +80,16 @@ tripRouter.patch(
 );
 
 tripRouter.post(
+  "/:tripId/assign-fleet",
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
+  validate(tripValidator.tripIdParamSchema, "params"),
+  validate(tripValidator.assignFleetSchema),
+  tripController.assignFleet,
+);
+
+tripRouter.post(
   "/:tripId/reassign",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(tripValidator.tripIdParamSchema, "params"),
   validate(tripValidator.reassignSchema),
   tripController.reassign,
@@ -71,7 +97,7 @@ tripRouter.post(
 
 tripRouter.get(
   "/:tripId/assignments",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(tripValidator.tripIdParamSchema, "params"),
   validate(tripValidator.paginationQuerySchema, "query"),
   tripController.getAssignmentsByTripId,
@@ -79,7 +105,7 @@ tripRouter.get(
 
 tripRouter.get(
   "/:tripId/audit-logs",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.FLEET_MANAGER),
   validate(tripValidator.tripIdParamSchema, "params"),
   validate(tripValidator.paginationQuerySchema, "query"),
   tripController.getAuditLogsByTripId,
@@ -87,7 +113,7 @@ tripRouter.get(
 
 tripRouter.post(
   "/:tripId/tracking",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.DRIVER),
+  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.FLEET_MANAGER, ROLES.DRIVER),
   validate(tripValidator.tripIdParamSchema, "params"),
   validate(tripValidator.createTrackingLogSchema),
   tripController.addTrackingLog,
@@ -95,7 +121,7 @@ tripRouter.post(
 
 tripRouter.get(
   "/:tripId/tracking",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.DRIVER),
+  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.FLEET_MANAGER, ROLES.DRIVER),
   validate(tripValidator.tripIdParamSchema, "params"),
   validate(tripValidator.paginationQuerySchema, "query"),
   tripController.getTrackingLogsByTripId,
@@ -103,7 +129,7 @@ tripRouter.get(
 
 tripRouter.get(
   "/:tripId/tracking/latest",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.DRIVER),
+  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.FLEET_MANAGER, ROLES.DRIVER),
   validate(tripValidator.tripIdParamSchema, "params"),
   tripController.getLatestTrackingLog,
 );
@@ -119,7 +145,13 @@ tripRouter.post(
 
 tripRouter.get(
   "/:tripId/expenses",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.ACCOUNTANT, ROLES.DRIVER),
+  authorize(
+    ROLES.ADMIN,
+    ROLES.DISPATCHER,
+    ROLES.FLEET_MANAGER,
+    ROLES.ACCOUNTANT,
+    ROLES.DRIVER,
+  ),
   validate(tripValidator.tripIdParamSchema, "params"),
   validate(tripValidator.paginationQuerySchema, "query"),
   tripController.getExpensesByTripId,
@@ -127,7 +159,12 @@ tripRouter.get(
 
 tripRouter.get(
   "/:tripId/expenses/total",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.ACCOUNTANT),
+  authorize(
+    ROLES.ADMIN,
+    ROLES.DISPATCHER,
+    ROLES.FLEET_MANAGER,
+    ROLES.ACCOUNTANT,
+  ),
   validate(tripValidator.tripIdParamSchema, "params"),
   tripController.getTotalExpensesByTripId,
 );

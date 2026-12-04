@@ -1,12 +1,9 @@
 import mongoose from "mongoose";
 
-import { ROLES } from "../../constants/roles.js";
 import { VEHICLE_MESSAGES } from "../../constants/messages.js";
 import { VEHICLE_STATUSES } from "../../constants/vehicleStatuses.js";
 
 import { ApiError } from "../../utils/ApiError.js";
-import { checkWarehouseAccess } from "../../utils/checkWarehouseAccess.js";
-import { getActorUserId } from "../../utils/actor.util.js";
 
 import driverService from "../driver/driver.service.js";
 import tripService from "../trip/trip.service.js";
@@ -14,30 +11,6 @@ import vehicleService from "./vehicle.service.js";
 
 import vehicleRepository from "./vehicle.repository.js";
 import vehicleUsageLogRepository from "./vehicleUsageLog.repository.js";
-
-const scopeUsageLogFilter = async (filter, user) => {
-  if (user?.role === ROLES.DRIVER) {
-    const driver = await driverService.getByUserId(getActorUserId(user));
-    return { $and: [filter, { driverId: driver._id }] };
-  }
-
-  if (user?.role !== ROLES.DISPATCHER) return filter;
-
-  const [vehicleIds, driverIds, tripIds] = await Promise.all([
-    vehicleService.getIdsByWarehouseId(user.warehouseId),
-    driverService.getIdsByWarehouseId(user.warehouseId),
-    tripService.getIdsByWarehouseId(user.warehouseId),
-  ]);
-
-  return {
-    $and: [
-      filter,
-      { vehicleId: { $in: vehicleIds } },
-      { driverId: { $in: driverIds } },
-      { tripId: { $in: tripIds } },
-    ],
-  };
-};
 
 const create = async (
   {
@@ -53,16 +26,16 @@ const create = async (
 ) => {
   const start = new Date(startTime);
 
-  const [vehicle, driver, trip] = await Promise.all([
-    vehicleService.getById(vehicleId, user),
+  const [vehicle, , trip] = await Promise.all([
+    vehicleService.getById(vehicleId),
     driverService.getById(driverId),
     tripService.getById(tripId, false, user),
   ]);
 
-  checkWarehouseAccess(driver.warehouseId, user);
-
-  const tripVehicleId = trip.vehicleId?._id?.toString();
-  const tripDriverId = trip.driverId?._id?.toString();
+  const tripVehicleId =
+    trip.vehicleId?._id?.toString() || trip.vehicleId?.toString();
+  const tripDriverId =
+    trip.driverId?._id?.toString() || trip.driverId?.toString();
 
   if (tripVehicleId !== vehicleId.toString()) {
     throw new ApiError(400, VEHICLE_MESSAGES.VEHICLE_NOT_MATCH_TRIP);
@@ -158,10 +131,7 @@ const getAll = async ({
   const limitNumber = Math.max(1, parseInt(limit, 10) || 10);
   const skip = (pageNumber - 1) * limitNumber;
 
-  const queryFilter = await scopeUsageLogFilter(
-    { deletedAt: null, ...filter },
-    user,
-  );
+  const queryFilter = { deletedAt: null, ...filter };
 
   const [logs, total] = await Promise.all([
     vehicleUsageLogRepository.find({
@@ -176,7 +146,7 @@ const getAll = async ({
   return {
     data: logs,
     pagination: {
-      page,
+      page: pageNumber,
       limit: limitNumber,
       total,
       totalPages: Math.ceil(total / limitNumber),
@@ -191,20 +161,9 @@ const getById = async (logId, user = null) => {
     throw new ApiError(404, VEHICLE_MESSAGES.LOG_NOT_FOUND);
   }
 
-  if (user?.role === ROLES.DISPATCHER) {
-    await tripService.getById(log.tripId?._id || log.tripId, false, user);
-    await vehicleService.getById(log.vehicleId?._id || log.vehicleId, user);
-    const driverId = log.driverId?._id || log.driverId;
-    const driver = await driverService.getById(driverId);
-    checkWarehouseAccess(driver.warehouseId, user);
-  }
-
-  if (user?.role === ROLES.DRIVER) {
-    const driver = await driverService.getByUserId(getActorUserId(user));
-    const logDriverId = log.driverId?._id || log.driverId;
-    if (logDriverId?.toString() !== driver._id.toString()) {
-      throw new ApiError(403, VEHICLE_MESSAGES.LOG_ACCESS_DENIED);
-    }
+  const vehicleId = log.vehicleId?._id || log.vehicleId;
+  if (vehicleId && user) {
+    await vehicleService.getById(vehicleId, user);
   }
 
   return log;
@@ -224,10 +183,7 @@ const getByVehicleId = async ({
   const limitNumber = Math.max(1, parseInt(limit, 10) || 20);
   const skip = (pageNumber - 1) * limitNumber;
 
-  const queryFilter = await scopeUsageLogFilter(
-    { deletedAt: null, ...filter },
-    user,
-  );
+  const queryFilter = { deletedAt: null, ...filter };
 
   const [logs, total] = await Promise.all([
     vehicleUsageLogRepository.findByVehicleId(vehicleId, {
@@ -258,25 +214,13 @@ const getByDriverId = async ({
   sort = { createdAt: -1 },
   user = null,
 } = {}) => {
-  let currentDriver = null;
-  if (user?.role === ROLES.DRIVER) {
-    currentDriver = await driverService.getByUserId(getActorUserId(user));
-    if (currentDriver._id.toString() !== driverId.toString()) {
-      throw new ApiError(403, VEHICLE_MESSAGES.LOG_ACCESS_DENIED);
-    }
-  }
-
-  const driver = currentDriver || (await driverService.getById(driverId));
-  checkWarehouseAccess(driver.warehouseId, user);
+  await driverService.getById(driverId);
 
   const pageNumber = Math.max(1, parseInt(page, 10) || 1);
   const limitNumber = Math.max(1, parseInt(limit, 10) || 20);
   const skip = (pageNumber - 1) * limitNumber;
 
-  const queryFilter = await scopeUsageLogFilter(
-    { deletedAt: null, ...filter },
-    user,
-  );
+  const queryFilter = { deletedAt: null, ...filter };
 
   const [logs, total] = await Promise.all([
     vehicleUsageLogRepository.findByDriverId(driverId, {
@@ -302,8 +246,7 @@ const getByDriverId = async ({
 const getByTripId = async ({ tripId, user = null }) => {
   await tripService.getById(tripId, false, user);
 
-  const queryFilter = await scopeUsageLogFilter({ deletedAt: null }, user);
-  return vehicleUsageLogRepository.findByTripId(tripId, queryFilter);
+  return vehicleUsageLogRepository.findByTripId(tripId, { deletedAt: null });
 };
 
 const getStatsByVehicleId = async ({
@@ -327,15 +270,6 @@ const getStatsByVehicleId = async ({
     if (endDate) {
       matchFilter.startTime.$lte = new Date(endDate);
     }
-  }
-
-  if (user?.role === ROLES.DISPATCHER) {
-    const [driverIds, tripIds] = await Promise.all([
-      driverService.getIdsByWarehouseId(user.warehouseId),
-      tripService.getIdsByWarehouseId(user.warehouseId),
-    ]);
-    matchFilter.driverId = { $in: driverIds };
-    matchFilter.tripId = { $in: tripIds };
   }
 
   return vehicleUsageLogRepository.aggregateStats(vehicleId, matchFilter);
@@ -391,12 +325,11 @@ const updateById = async (
   const targetTripId =
     updateData.tripId || existingLog.tripId?._id || existingLog.tripId;
 
-  await vehicleService.getById(targetVehicleId, user);
-  const [driver, trip] = await Promise.all([
+  await vehicleService.getById(targetVehicleId);
+  const [, trip] = await Promise.all([
     driverService.getById(targetDriverId),
     tripService.getById(targetTripId, false, user),
   ]);
-  checkWarehouseAccess(driver.warehouseId, user);
 
   const tripVehicleId = trip.vehicleId?._id || trip.vehicleId;
   const tripDriverId = trip.driverId?._id || trip.driverId;
@@ -473,7 +406,7 @@ const checkOut = async ({
     );
   }
 
-  const targetVehicleId = existingLog.vehicleId?._id;
+  const targetVehicleId = existingLog.vehicleId?._id || existingLog.vehicleId;
 
   const session = await mongoose.startSession();
   session.startTransaction();
@@ -538,8 +471,9 @@ const restoreById = async (logId, user = null) => {
     throw new ApiError(404, VEHICLE_MESSAGES.LOG_NOT_FOUND);
   }
 
-  if (user?.role === ROLES.DISPATCHER) {
-    await tripService.getById(log.tripId?._id || log.tripId, false, user);
+  const vehicleId = log.vehicleId?._id || log.vehicleId;
+  if (vehicleId && user) {
+    await vehicleService.getById(vehicleId, user);
   }
 
   if (!log.deletedAt) {

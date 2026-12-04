@@ -256,11 +256,7 @@ describe("warehouseService status, delete, and restore operations", () => {
       ),
     ).rejects.toMatchObject({
       statusCode: 400,
-      message: WAREHOUSE_MESSAGES.CANNOT_DEACTIVATE_HAS_ACTIVE_PERSONNEL(
-        1,
-        0,
-        0,
-      ),
+      message: WAREHOUSE_MESSAGES.CANNOT_DEACTIVATE_HAS_ACTIVE_PERSONNEL(1, 0),
     });
 
     mocks.countInventory.mockResolvedValueOnce(2);

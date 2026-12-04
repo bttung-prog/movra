@@ -14,6 +14,7 @@ const tripAuditLogSchema = new mongoose.Schema(
       enum: [
         "created",
         "updated",
+        "fleet_assigned",
         "reassigned",
         "status_changed",
         "deleted",

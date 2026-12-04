@@ -3,7 +3,10 @@ import mongoose from "mongoose";
 import { ROLES } from "../../constants/roles.js";
 import { SHIPPING_MODES } from "../../constants/shippingModes.js";
 import { TRIP_TYPES } from "../../constants/tripTypes.js";
-import { TRIP_STATUSES } from "../../constants/tripStatuses.js";
+import {
+  ASSIGNABLE_TRIP_STATUSES,
+  TRIP_STATUSES,
+} from "../../constants/tripStatuses.js";
 import {
   ORDER_STATUSES,
   PICKUP_ASSIGNABLE_ORDER_STATUSES,
@@ -228,16 +231,78 @@ const getByTripId = async ({
   };
 };
 
+const validateVehicleCapacityForTrip = async (
+  tripId,
+  vehicle,
+  session = null,
+) => {
+  if (!tripId || !vehicle) return;
+  await assertTripCapacity({ _id: tripId, vehicleId: vehicle }, [], session);
+};
+
+const markPendingTripOrdersDriverAssigned = async ({
+  trip,
+  actor = null,
+  session = null,
+}) => {
+  const tripId = trip?._id || trip;
+  const tripType = trip?.type;
+  if (!tripId || ![TRIP_TYPES.PICKUP, TRIP_TYPES.DIRECT].includes(tripType)) {
+    return { updatedCount: 0, statusChanges: [] };
+  }
+
+  const pendingOrders = await orderRepository.findRawByFilter(
+    {
+      tripId,
+      status: ORDER_STATUSES.CREATED,
+      deletedAt: null,
+    },
+    session,
+  );
+
+  if (pendingOrders.length === 0) {
+    return { updatedCount: 0, statusChanges: [] };
+  }
+
+  const orderIds = pendingOrders.map((order) => order._id);
+  await orderRepository.updateMany(
+    {
+      _id: { $in: orderIds },
+      tripId,
+      status: ORDER_STATUSES.CREATED,
+    },
+    { status: ORDER_STATUSES.DRIVER_ASSIGNED },
+    session,
+  );
+
+  await orderTrackingLogRepository.insertMany(
+    pendingOrders.map((order) => ({
+      orderId: order._id,
+      tripId,
+      status: ORDER_STATUSES.DRIVER_ASSIGNED,
+      notes: `Chuyến ${trip.tripCode || tripId} đã được điều động tài xế và phương tiện`,
+      changedBy: getActorUserId(actor),
+    })),
+    session,
+  );
+
+  return {
+    updatedCount: pendingOrders.length,
+    statusChanges: pendingOrders.map((order) => ({
+      order,
+      oldStatus: order.status,
+      newStatus: ORDER_STATUSES.DRIVER_ASSIGNED,
+    })),
+  };
+};
+
 const assignOrdersToTrip = async ({ tripId, orderIds = [] }, user = null) => {
   const trip = await tripService.getById(tripId, true, user);
-  if (trip.status !== TRIP_STATUSES.PLANNED) {
+  if (!ASSIGNABLE_TRIP_STATUSES.includes(trip.status)) {
     throw new ApiError(400, ORDER_MESSAGES.TRIP_NOT_PLANNED);
   }
 
-  const tripWarehouseId =
-    trip.warehouseId ||
-    trip.driverId?.warehouseId?._id ||
-    trip.driverId?.warehouseId;
+  const tripWarehouseId = trip.warehouseId?._id || trip.warehouseId;
 
   const orders = await orderRepository.findByIds(orderIds);
   if (orders.length !== orderIds.length) {
@@ -339,13 +404,11 @@ const assignOrdersToTrip = async ({ tripId, orderIds = [] }, user = null) => {
   session.startTransaction();
   try {
     const currentTrip = await tripService.getById(tripId, true, user, session);
-    if (currentTrip.status !== TRIP_STATUSES.PLANNED) {
+    if (!ASSIGNABLE_TRIP_STATUSES.includes(currentTrip.status)) {
       throw new ApiError(400, ORDER_MESSAGES.TRIP_NOT_PLANNED);
     }
     const currentTripWarehouseId =
-      currentTrip.warehouseId ||
-      currentTrip.driverId?.warehouseId?._id ||
-      currentTrip.driverId?.warehouseId;
+      currentTrip.warehouseId?._id || currentTrip.warehouseId;
     const currentTripRouteId = currentTrip.routeId?._id || currentTrip.routeId;
     const currentOrders = await orderRepository.findByIds(orderIds, session);
     if (currentOrders.length !== orderIds.length) {
@@ -433,18 +496,27 @@ const assignOrdersToTrip = async ({ tripId, orderIds = [] }, user = null) => {
       }
     }
 
+    const hasAssignedDriver = currentTrip.status === TRIP_STATUSES.PLANNED;
+
     if (pickupOrderIds.length > 0) {
+      const pickupUpdate = hasAssignedDriver
+        ? {
+            tripId,
+            status: ORDER_STATUSES.DRIVER_ASSIGNED,
+            warehouseId: currentTripWarehouseId,
+          }
+        : {
+            tripId,
+            warehouseId: currentTripWarehouseId,
+          };
+
       const result = await orderRepository.updateMany(
         {
           _id: { $in: pickupOrderIds },
           status: { $in: PICKUP_ASSIGNABLE_ORDER_STATUSES },
           $or: [{ tripId: null }, { tripId }],
         },
-        {
-          tripId,
-          status: ORDER_STATUSES.DRIVER_ASSIGNED,
-          warehouseId: currentTripWarehouseId,
-        },
+        pickupUpdate,
         session,
       );
       if (result.modifiedCount !== pickupOrderIds.length) {
@@ -458,8 +530,12 @@ const assignOrdersToTrip = async ({ tripId, orderIds = [] }, user = null) => {
       status:
         order.status === ORDER_STATUSES.STORED
           ? ORDER_STATUSES.STORED
-          : ORDER_STATUSES.DRIVER_ASSIGNED,
-      notes: `Đơn hàng được gán vào chuyến ${currentTrip.tripCode || tripId}`,
+          : hasAssignedDriver
+            ? ORDER_STATUSES.DRIVER_ASSIGNED
+            : order.status,
+      notes: hasAssignedDriver
+        ? `Đơn hàng được gán vào chuyến ${currentTrip.tripCode || tripId}`
+        : `Đơn hàng được gán vào chuyến ${currentTrip.tripCode || tripId} (chờ điều động đội xe)`,
       changedBy: getActorUserId(user),
     }));
     await orderTrackingLogRepository.insertMany(trackingLogs, session);
@@ -474,16 +550,34 @@ const assignOrdersToTrip = async ({ tripId, orderIds = [] }, user = null) => {
     session.endSession();
   }
 
-  await tripNotificationService.notifyTripOrdersUpdated({
-    trip,
-    driver: trip.driverId,
-    actor: user,
-    orderCount: orderIds.length,
-    action: "assigned",
-  });
+  if (trip.driverId) {
+    await tripNotificationService.notifyTripOrdersUpdated({
+      trip,
+      driver: trip.driverId,
+      actor: user,
+      orderCount: orderIds.length,
+      action: "assigned",
+    });
+  }
 
   return { assignedCount: orderIds.length, tripId };
 };
+
+const isResolvedOrderReleasable = (trip, order) =>
+  [TRIP_STATUSES.COMPLETED, TRIP_STATUSES.CANCELLED].includes(trip.status) &&
+  (trip.type === TRIP_TYPES.PICKUP
+    ? [
+        ORDER_STATUSES.CREATED,
+        ORDER_STATUSES.DRIVER_ASSIGNED,
+        ORDER_STATUSES.PICKUP_SCHEDULED,
+        ORDER_STATUSES.FAILED,
+      ].includes(order.status)
+    : [
+        ORDER_STATUSES.CREATED,
+        ORDER_STATUSES.STORED,
+        ORDER_STATUSES.FAILED,
+        ORDER_STATUSES.RETURNED,
+      ].includes(order.status));
 
 const unassignOrdersFromTrip = async ({ orderIds = [] }, user = null) => {
   const orders = await orderRepository.findByIds(orderIds);
@@ -510,27 +604,17 @@ const unassignOrdersFromTrip = async ({ orderIds = [] }, user = null) => {
       validatedTripIds.add(String(sourceTripId));
     }
 
-    const canReleaseResolvedOrder =
-      [TRIP_STATUSES.COMPLETED, TRIP_STATUSES.CANCELLED].includes(
-        trip.status,
-      ) &&
-      (trip.type === TRIP_TYPES.PICKUP
-        ? [
-            ORDER_STATUSES.DRIVER_ASSIGNED,
-            ORDER_STATUSES.PICKUP_SCHEDULED,
-            ORDER_STATUSES.FAILED,
-          ].includes(order.status)
-        : [
-            ORDER_STATUSES.STORED,
-            ORDER_STATUSES.FAILED,
-            ORDER_STATUSES.RETURNED,
-          ].includes(order.status));
-    if (trip.status !== TRIP_STATUSES.PLANNED && !canReleaseResolvedOrder) {
+    const canReleaseResolvedOrder = isResolvedOrderReleasable(trip, order);
+    if (
+      !ASSIGNABLE_TRIP_STATUSES.includes(trip.status) &&
+      !canReleaseResolvedOrder
+    ) {
       throw new ApiError(400, ORDER_MESSAGES.TRIP_NOT_PLANNED);
     }
 
     if (
       ![
+        ORDER_STATUSES.CREATED,
         ORDER_STATUSES.STORED,
         ORDER_STATUSES.DRIVER_ASSIGNED,
         ORDER_STATUSES.PICKUP_SCHEDULED,
@@ -571,32 +655,19 @@ const unassignOrdersFromTrip = async ({ orderIds = [] }, user = null) => {
         currentValidatedTripIds.add(String(sourceTripId));
       }
 
-      const canReleaseResolvedOrder =
-        [TRIP_STATUSES.COMPLETED, TRIP_STATUSES.CANCELLED].includes(
-          sourceTrip.status,
-        ) &&
-        (sourceTrip.type === TRIP_TYPES.PICKUP
-          ? [
-              ORDER_STATUSES.DRIVER_ASSIGNED,
-              ORDER_STATUSES.PICKUP_SCHEDULED,
-              ORDER_STATUSES.FAILED,
-            ].includes(order.status)
-          : [
-              ORDER_STATUSES.STORED,
-              ORDER_STATUSES.FAILED,
-              ORDER_STATUSES.RETURNED,
-            ].includes(order.status));
+      const canReleaseResolvedOrder = isResolvedOrderReleasable(
+        sourceTrip,
+        order,
+      );
       if (
-        sourceTrip.status !== TRIP_STATUSES.PLANNED &&
+        !ASSIGNABLE_TRIP_STATUSES.includes(sourceTrip.status) &&
         !canReleaseResolvedOrder
       ) {
         throw new ApiError(400, ORDER_MESSAGES.TRIP_NOT_PLANNED);
       }
 
       const tripWarehouseId =
-        sourceTrip.warehouseId ||
-        sourceTrip.driverId?.warehouseId?._id ||
-        sourceTrip.driverId?.warehouseId;
+        sourceTrip.warehouseId?._id || sourceTrip.warehouseId;
       const isDirectTrip = sourceTrip.type === TRIP_TYPES.DIRECT;
       const updateData =
         order.status === ORDER_STATUSES.STORED
@@ -660,7 +731,7 @@ const unassignOrdersFromTrip = async ({ orderIds = [] }, user = null) => {
 
   for (const [tripId, orderCount] of orderCountsByTrip.entries()) {
     const sourceTrip = tripsById.get(tripId);
-    if (!sourceTrip) continue;
+    if (!sourceTrip || !sourceTrip.driverId) continue;
 
     await tripNotificationService.notifyTripOrdersUpdated({
       trip: sourceTrip,
@@ -926,6 +997,8 @@ const handleOrdersOnTripCancellation = async (
 export default {
   getTripLoadMetrics,
   assertTripCapacity,
+  validateVehicleCapacityForTrip,
+  markPendingTripOrdersDriverAssigned,
   countByTripId,
   countByTripIds,
   countRouteMismatchesByTripId,

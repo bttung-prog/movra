@@ -5,8 +5,10 @@ const mocks = vi.hoisted(() => ({
   getDriverById: vi.fn(),
   getDriverByUserId: vi.fn(),
   ensureLicenseIsValid: vi.fn(),
+  lockDriverForTripSchedule: vi.fn(),
   getDriverIdsByWarehouseId: vi.fn(),
   getVehicleById: vi.fn(),
+  lockVehicleForTripSchedule: vi.fn(),
   assignVehicleToWarehouse: vi.fn(),
   getVehicleIdsByWarehouseId: vi.fn(),
   getUsageLogsByTripId: vi.fn(),
@@ -24,7 +26,6 @@ const mocks = vi.hoisted(() => ({
   handleOrdersOnTripCancellation: vi.fn(),
   findByCode: vi.fn(),
   findOverlappingTrip: vi.fn(),
-  lockScheduleResources: vi.fn(),
   createTrip: vi.fn(),
   findAll: vi.fn(),
   countAll: vi.fn(),
@@ -41,6 +42,7 @@ const mocks = vi.hoisted(() => ({
   getTripIdsByWarehouseId: vi.fn(),
   generateCode: vi.fn(),
   notifyTripAssigned: vi.fn(),
+  notifyTripFleetRequested: vi.fn(),
 }));
 
 vi.mock("mongoose", async (importOriginal) => {
@@ -56,6 +58,7 @@ vi.mock("../../../src/modules/driver/driver.service.js", () => ({
     getById: mocks.getDriverById,
     getByUserId: mocks.getDriverByUserId,
     ensureLicenseIsValid: mocks.ensureLicenseIsValid,
+    lockForTripSchedule: mocks.lockDriverForTripSchedule,
     getIdsByWarehouseId: mocks.getDriverIdsByWarehouseId,
   },
 }));
@@ -63,6 +66,7 @@ vi.mock("../../../src/modules/driver/driver.service.js", () => ({
 vi.mock("../../../src/modules/vehicle/vehicle.service.js", () => ({
   default: {
     getById: mocks.getVehicleById,
+    lockForTripSchedule: mocks.lockVehicleForTripSchedule,
     assignToWarehouse: mocks.assignVehicleToWarehouse,
     getIdsByWarehouseId: mocks.getVehicleIdsByWarehouseId,
     changeStatus: mocks.changeVehicleStatus,
@@ -103,7 +107,6 @@ vi.mock("../../../src/modules/trip/trip.repository.js", () => ({
   default: {
     findByCode: mocks.findByCode,
     findOverlappingTrip: mocks.findOverlappingTrip,
-    lockScheduleResources: mocks.lockScheduleResources,
     create: mocks.createTrip,
     findAll: mocks.findAll,
     countAll: mocks.countAll,
@@ -129,6 +132,7 @@ vi.mock("../../../src/modules/trip/tripAuditLog.repository.js", () => ({
 vi.mock("../../../src/modules/trip/tripNotification.service.js", () => ({
   default: {
     notifyTripAssigned: mocks.notifyTripAssigned,
+    notifyTripFleetRequested: mocks.notifyTripFleetRequested,
   },
 }));
 
@@ -198,7 +202,8 @@ beforeEach(() => {
   mocks.findByCode.mockResolvedValue(null);
   mocks.generateCode.mockReturnValue("TRIP-0001");
   mocks.findOverlappingTrip.mockResolvedValue(null);
-  mocks.lockScheduleResources.mockResolvedValue(true);
+  mocks.lockVehicleForTripSchedule.mockResolvedValue(true);
+  mocks.lockDriverForTripSchedule.mockResolvedValue(true);
   mocks.createTrip.mockResolvedValue({ ...plannedTrip, tripCode: "TRIP-0001" });
   mocks.findAll.mockResolvedValue([]);
   mocks.countAll.mockResolvedValue(0);
@@ -225,28 +230,13 @@ beforeEach(() => {
 
 describe("tripService.create", () => {
   const createPayload = {
-    vehicleId,
-    driverId,
     routeId,
+    warehouseId,
     plannedStart: validStart,
     plannedEnd: validEnd,
   };
 
-  it("rejects an inactive driver", async () => {
-    mocks.getDriverById.mockResolvedValue({
-      _id: driverId,
-      status: "inactive",
-      warehouseId,
-    });
-
-    await expect(tripService.create(createPayload)).rejects.toMatchObject({
-      statusCode: 400,
-      message: TRIP_MESSAGES.DRIVER_NOT_ACTIVE,
-    });
-    expect(mocks.startSession).not.toHaveBeenCalled();
-  });
-
-  it("rejects when the route belongs to a different warehouse than the driver", async () => {
+  it("rejects when the route belongs to a different warehouse than the trip warehouse", async () => {
     mocks.getRouteById.mockResolvedValue({
       status: "active",
       routeType: "warehouse_to_point",
@@ -304,19 +294,7 @@ describe("tripService.create", () => {
     expect(mocks.startSession).not.toHaveBeenCalled();
   });
 
-  it("rejects a vehicle that is in maintenance", async () => {
-    mocks.getVehicleById.mockResolvedValue({
-      status: "maintenance",
-      warehouseId,
-    });
-
-    await expect(tripService.create(createPayload)).rejects.toMatchObject({
-      statusCode: 400,
-      message: TRIP_MESSAGES.VEHICLE_STATUS_INVALID("maintenance"),
-    });
-  });
-
-  it("rejects when a driver is not assigned to the requested warehouse", async () => {
+  it("rejects when a dispatcher attempts to create a trip for another warehouse", async () => {
     await expect(
       tripService.create({
         ...createPayload,
@@ -356,6 +334,70 @@ describe("tripService.create", () => {
       message: TRIP_MESSAGES.ROUTE_REQUIRED,
     });
     expect(mocks.startSession).not.toHaveBeenCalled();
+  });
+
+  it("creates a pending_assignment trip for dispatcher and notifies fleet managers", async () => {
+    const pendingTrip = {
+      ...plannedTrip,
+      status: "pending_assignment",
+      vehicleId: null,
+      driverId: null,
+    };
+    mocks.createTrip.mockResolvedValueOnce(pendingTrip);
+
+    const result = await tripService.create({
+      routeId,
+      plannedStart: validStart,
+      plannedEnd: validEnd,
+      user: { role: ROLES.DISPATCHER, userId: "disp-1", warehouseId },
+    });
+
+    expect(mocks.createTrip).toHaveBeenCalledWith(
+      expect.objectContaining({
+        warehouseId,
+        vehicleId: null,
+        driverId: null,
+        status: "pending_assignment",
+      }),
+      transaction,
+    );
+    expect(mocks.notifyTripFleetRequested).toHaveBeenCalledWith({
+      trip: pendingTrip,
+      actor: { role: ROLES.DISPATCHER, userId: "disp-1", warehouseId },
+    });
+    expect(result.status).toBe("pending_assignment");
+  });
+
+  it("creates a pending_assignment trip for admin as well using route responsible warehouse fallback", async () => {
+    const pendingTrip = {
+      ...plannedTrip,
+      status: "pending_assignment",
+      vehicleId: null,
+      driverId: null,
+    };
+    mocks.createTrip.mockResolvedValueOnce(pendingTrip);
+
+    const result = await tripService.create({
+      routeId,
+      plannedStart: validStart,
+      plannedEnd: validEnd,
+      user: { role: ROLES.ADMIN, userId: "admin-1" },
+    });
+
+    expect(mocks.createTrip).toHaveBeenCalledWith(
+      expect.objectContaining({
+        warehouseId,
+        vehicleId: null,
+        driverId: null,
+        status: "pending_assignment",
+      }),
+      transaction,
+    );
+    expect(mocks.notifyTripFleetRequested).toHaveBeenCalledWith({
+      trip: pendingTrip,
+      actor: { role: ROLES.ADMIN, userId: "admin-1" },
+    });
+    expect(result.status).toBe("pending_assignment");
   });
 });
 

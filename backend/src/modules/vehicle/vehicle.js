@@ -15,12 +15,6 @@ const vehicleSchema = new mongoose.Schema(
       required: true,
     },
 
-    warehouseId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Warehouse",
-      default: null,
-    },
-
     brand: {
       type: String,
       required: true,
@@ -79,7 +73,6 @@ const vehicleSchema = new mongoose.Schema(
 );
 
 vehicleSchema.index({ vehicleTypeId: 1 });
-vehicleSchema.index({ warehouseId: 1 });
 vehicleSchema.index({ registrationExpiryDate: 1 });
 vehicleSchema.index({ insuranceExpiryDate: 1 });
 vehicleSchema.index({ status: 1 });

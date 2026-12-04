@@ -175,7 +175,7 @@ const handleTripCancellation = async ({
     (log) => log.endOdo === null || log.endOdo === undefined,
   );
 
-  if (activeLog) {
+  if (activeLog && targetVehicleId) {
     const vehicle = await vehicleService.getById(targetVehicleId);
     const endOdo = Math.max(activeLog.startOdo, vehicle.currentOdometer || 0);
 
@@ -227,12 +227,30 @@ const addTrackingLog = async (
     throw new ApiError(400, TRIP_MESSAGES.CANNOT_LOG_STATUS(trip.status));
   }
 
-  if (status === TRACKING_STATUSES.PLANNED) {
+  if (
+    status === TRACKING_STATUSES.PLANNED ||
+    status === TRACKING_STATUSES.PENDING_ASSIGNMENT
+  ) {
     throw new ApiError(400, TRIP_MESSAGES.CANNOT_LOG_PLANNED_STATUS);
   }
 
+  const targetVehicleId = trip.vehicleId?._id || trip.vehicleId || null;
+  const targetDriverId = trip.driverId?._id || trip.driverId || null;
+
+  if (
+    status === TRACKING_STATUSES.DEPARTED &&
+    (trip.status === TRIP_STATUSES.PENDING_ASSIGNMENT ||
+      !targetVehicleId ||
+      !targetDriverId)
+  ) {
+    throw new ApiError(400, TRIP_MESSAGES.FLEET_NOT_ASSIGNED_FOR_DEPARTURE);
+  }
+
   if (user && user.role === ROLES.DRIVER) {
-    const driver = await driverService.getById(trip.driverId?._id);
+    if (!targetDriverId) {
+      throw new ApiError(403, TRIP_MESSAGES.NOT_ASSIGNED_DRIVER);
+    }
+    const driver = await driverService.getById(targetDriverId);
     if (getReferenceIdString(driver.userId) !== getActorUserIdString(user)) {
       throw new ApiError(403, TRIP_MESSAGES.NOT_ASSIGNED_DRIVER);
     }
@@ -256,9 +274,7 @@ const addTrackingLog = async (
     status === TRACKING_STATUSES.DEPARTED ||
     status === TRACKING_STATUSES.IN_PROGRESS
   ) {
-    const driver = await driverService.getById(
-      trip.driverId?._id || trip.driverId,
-    );
+    const driver = await driverService.getById(targetDriverId);
     if (driver.status !== USER_STATUSES.ACTIVE) {
       throw new ApiError(400, TRIP_MESSAGES.DRIVER_NOT_ACTIVE);
     }
@@ -271,9 +287,6 @@ const addTrackingLog = async (
 
   let tripStatusUpdates = {};
   let orderStatusChanges = [];
-
-  const targetVehicleId = trip.vehicleId?._id || trip.vehicleId;
-  const targetDriverId = trip.driverId?._id || trip.driverId;
 
   const session = await mongoose.startSession();
   session.startTransaction();

@@ -50,7 +50,6 @@ const createSchema = Joi.object({
   vehicleTypeId: Joi.string().pattern(objectIdPattern).required().messages({
     "string.pattern.base": "vehicleTypeId must be a valid MongoDB ObjectId",
   }),
-  warehouseId: Joi.string().pattern(objectIdPattern).allow(null),
   brand: Joi.string().trim().required(),
   model: Joi.string().trim().required(),
   yearManufactured: Joi.number()
@@ -71,7 +70,6 @@ const createSchema = Joi.object({
 const updateSchema = Joi.object({
   plateNumber: Joi.string().trim(),
   vehicleTypeId: Joi.string().pattern(objectIdPattern),
-  warehouseId: Joi.string().pattern(objectIdPattern).allow(null),
   brand: Joi.string().trim(),
   model: Joi.string().trim(),
   yearManufactured: Joi.number()

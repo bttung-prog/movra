@@ -4,7 +4,6 @@ import driverValidator from "../../../src/modules/driver/driver.validator.js";
 
 const validDriverPayload = {
   userId: "507f1f77bcf86cd799439011",
-  warehouseId: "507f1f77bcf86cd799439012",
   idCardNumber: "012345678901",
   dateOfBirth: "1990-01-01",
   gender: "female",
@@ -48,21 +47,49 @@ describe("driverValidator.updateSchema", () => {
     expect(result.error.details[0].type).toBe("object.min");
   });
 
-  it("accepts clearing the current vehicle assignment", () => {
+  it("accepts updating address and license expiry date", () => {
     const result = driverValidator.updateSchema.validate({
-      currentVehicleId: null,
+      address: "  456 New Street  ",
+      licenseExpiryDate: "2036-01-01",
     });
 
     expect(result.error).toBeUndefined();
+    expect(result.value.address).toBe("456 New Street");
   });
 
   it.each([
     ["invalid warehouse ID", { warehouseId: "warehouse-1" }],
-    ["invalid vehicle ID", { currentVehicleId: "vehicle-1" }],
-    ["unsupported status", { status: "retired" }],
+    [
+      "currentVehicleId (removed in pool model)",
+      { currentVehicleId: "507f1f77bcf86cd799439011" },
+    ],
+    [
+      "status field (handled by dedicated status route)",
+      { status: "inactive" },
+    ],
     ["expired license date", { licenseExpiryDate: "2020-01-01" }],
   ])("rejects %s", (_case, update) => {
     expect(driverValidator.updateSchema.validate(update).error).toBeDefined();
+  });
+});
+
+describe("driverValidator.updateStatusSchema", () => {
+  it.each(["active", "inactive", "suspended"])(
+    "accepts valid driver status %s",
+    (status) => {
+      expect(
+        driverValidator.updateStatusSchema.validate({ status }).error,
+      ).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ["missing status", {}],
+    ["unsupported status", { status: "retired" }],
+  ])("rejects %s", (_case, payload) => {
+    expect(
+      driverValidator.updateStatusSchema.validate(payload).error,
+    ).toBeDefined();
   });
 });
 

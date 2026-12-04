@@ -52,6 +52,8 @@ export const AUTH_MESSAGES = {
     "Tài khoản điều phối viên chưa được phân bổ vào kho nào. Vui lòng liên hệ Quản trị viên.",
   ACCOUNTANT_PROFILE_MISSING:
     "Tài khoản kế toán chưa được thiết lập hồ sơ. Vui lòng liên hệ Quản trị viên.",
+  FLEET_MANAGER_PROFILE_MISSING:
+    "Tài khoản quản lý đội xe chưa được thiết lập hồ sơ. Vui lòng liên hệ Quản trị viên.",
 };
 
 export const USER_MESSAGES = {
@@ -75,6 +77,10 @@ export const USER_MESSAGES = {
     "Người dùng phải có vai trò kế toán để tạo hồ sơ kế toán",
   ACCOUNTANT_USER_NOT_ACTIVE:
     "Chỉ tài khoản kế toán đang hoạt động mới được tạo hồ sơ",
+  FLEET_MANAGER_ROLE_INVALID:
+    "Người dùng phải có vai trò quản lý đội xe để tạo hồ sơ quản lý đội xe",
+  FLEET_MANAGER_USER_NOT_ACTIVE:
+    "Chỉ tài khoản quản lý đội xe đang hoạt động mới được tạo hồ sơ",
   ROLE_STATUS_CHANGE_REQUIRES_DEDICATED_OPERATION:
     "Vui lòng dùng chức năng thay đổi vai trò hoặc trạng thái riêng để cập nhật quyền truy cập tài khoản",
 };
@@ -129,12 +135,8 @@ export const WAREHOUSE_MESSAGES = {
     `Không thể xóa kho: Kho vẫn còn ${count} mặt hàng tồn kho. Vui lòng chuyển hoặc xuất hết hàng trước.`,
   CANNOT_DEACTIVATE_HAS_STOCK: (count) =>
     `Không thể ngừng hoạt động kho: Kho vẫn còn ${count} mặt hàng tồn kho. Vui lòng chuyển hoặc xuất hết hàng trước.`,
-  CANNOT_DEACTIVATE_HAS_ACTIVE_PERSONNEL: (
-    dispatcherCount,
-    driverCount,
-    staffCount,
-  ) =>
-    `Không thể ngừng hoạt động hoặc xóa kho: Kho đang được gán cho ${dispatcherCount} điều phối viên, ${driverCount} tài xế và ${staffCount} nhân viên kho đang hoạt động. Vui lòng điều chuyển hoặc cho nghỉ họ trước.`,
+  CANNOT_DEACTIVATE_HAS_ACTIVE_PERSONNEL: (dispatcherCount, staffCount) =>
+    `Không thể ngừng hoạt động hoặc xóa kho: Kho đang được gán cho ${dispatcherCount} điều phối viên và ${staffCount} nhân viên kho đang hoạt động. Vui lòng điều chuyển hoặc cho nghỉ họ trước.`,
   NOT_DELETED: "Kho chưa bị xóa",
   CANNOT_RESTORE_NAME_EXISTS:
     "Không thể khôi phục: Đã tồn tại một kho đang hoạt động có cùng tên này",
@@ -532,6 +534,8 @@ export const TRIP_MESSAGES = {
   UPDATE_SUCCESS: "Cập nhật chuyến xe thành công",
   DELETE_SUCCESS: "Xóa chuyến xe thành công",
   RESTORE_SUCCESS: "Khôi phục chuyến xe thành công",
+  ASSIGN_FLEET_SUCCESS:
+    "Điều động tài xế và phương tiện cho chuyến xe thành công",
   REASSIGN_SUCCESS: "Điều phối lại tài xế và phương tiện thành công",
   GET_ASSIGNMENTS_SUCCESS: "Lấy lịch sử điều phối chuyến xe thành công",
   GET_AUDIT_LOGS_SUCCESS: "Lấy lịch sử thay đổi chuyến xe thành công",
@@ -571,10 +575,23 @@ export const TRIP_MESSAGES = {
   NOT_DELETED: "Chuyến xe chưa bị xóa",
   CANNOT_REASSIGN_STATUS: (status) =>
     `Không thể phân công lại tài xế hoặc phương tiện cho chuyến xe ở trạng thái '${status}'`,
+  CANNOT_REASSIGN_PENDING_ASSIGNMENT:
+    "Chuyến xe chưa được điều động tài xế và phương tiện. Vui lòng sử dụng chức năng điều động đội xe trước.",
+  CANNOT_ASSIGN_FLEET_STATUS: (status) =>
+    `Chỉ có thể điều động tài xế và phương tiện cho chuyến đang chờ điều phối. Trạng thái hiện tại: '${status}'`,
+  FLEET_BOTH_REQUIRED:
+    "Vui lòng cung cấp đầy đủ cả tài xế và phương tiện khi điều động đội xe",
+  FLEET_ASSIGNMENT_NOT_ALLOWED:
+    "Không được gán trực tiếp tài xế hoặc phương tiện khi tạo chuyến. Vui lòng sử dụng chức năng điều động đội xe sau khi tạo chuyến.",
+  FLEET_NOT_ASSIGNED_FOR_DEPARTURE:
+    "Chuyến xe chưa được gán đủ tài xế và phương tiện nên chưa thể khởi hành",
+  WAREHOUSE_REQUIRED: "Không xác định được kho vận hành của chuyến xe",
   CANNOT_REASSIGN_IN_PROGRESS:
     "Không thể đổi tài xế hoặc phương tiện khi chuyến đang diễn ra. Vui lòng thực hiện trước khi khởi hành hoặc tạo chuyến chuyển tiếp riêng.",
   REASSIGN_PARAMS_REQUIRED:
     "Vui lòng cung cấp newDriverId hoặc newVehicleId để phân công lại",
+  REASSIGN_NO_CHANGE:
+    "Tài xế hoặc phương tiện mới phải khác với phân công hiện tại",
   REASSIGN_ENDPOINT_REQUIRED:
     "Vui lòng sử dụng chức năng phân công lại để thay đổi tài xế hoặc phương tiện",
   NEW_DRIVER_NOT_ACTIVE: "Tài xế mới không ở trạng thái hoạt động",
@@ -798,6 +815,19 @@ export const ACCOUNTANT_MESSAGES = {
   ALREADY_EXISTS: "Hồ sơ kế toán đã tồn tại cho người dùng này",
   CODE_ALREADY_EXISTS: "Mã kế toán đã tồn tại. Vui lòng thử lại",
   CODE_GEN_FAILED: "Không thể tạo mã kế toán duy nhất. Vui lòng thử lại",
+};
+
+export const FLEET_MANAGER_MESSAGES = {
+  CREATE_SUCCESS: "Tạo quản lý đội xe thành công",
+  GET_ALL_SUCCESS: "Lấy danh sách quản lý đội xe thành công",
+  GET_ONE_SUCCESS: "Lấy thông tin quản lý đội xe thành công",
+  GET_PROFILE_SUCCESS: "Lấy thông tin cá nhân quản lý đội xe thành công",
+  UPDATE_STATUS_SUCCESS: "Cập nhật trạng thái quản lý đội xe thành công",
+  DELETE_SUCCESS: "Vô hiệu hóa hồ sơ quản lý đội xe thành công",
+  NOT_FOUND: "Không tìm thấy quản lý đội xe",
+  ALREADY_EXISTS: "Hồ sơ quản lý đội xe đã tồn tại cho người dùng này",
+  CODE_ALREADY_EXISTS: "Mã quản lý đội xe đã tồn tại. Vui lòng thử lại",
+  CODE_GEN_FAILED: "Không thể tạo mã quản lý đội xe duy nhất. Vui lòng thử lại",
 };
 
 export const INVOICE_MESSAGES = {

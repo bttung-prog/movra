@@ -21,6 +21,7 @@ import driverService from "../driver/driver.service.js";
 import staffService from "../staff/staff.service.js";
 import dispatcherService from "../dispatcher/dispatcher.service.js";
 import accountantService from "../accountant/accountant.service.js";
+import fleetManagerService from "../fleetManager/fleetManager.service.js";
 
 import authRepository from "./auth.repository.js";
 
@@ -103,7 +104,6 @@ const getRoleSpecificInfo = async (user) => {
       try {
         driver = await driverService.getByUserId(user._id);
         roleInfo.driverId = driver._id;
-        roleInfo.warehouseId = driver.warehouseId?._id;
       } catch (error) {
         if (error instanceof ApiError && error.statusCode === 404) {
           throw new ApiError(403, AUTH_MESSAGES.DRIVER_PROFILE_MISSING);
@@ -111,9 +111,6 @@ const getRoleSpecificInfo = async (user) => {
         throw error;
       }
 
-      if (!roleInfo.warehouseId) {
-        throw new ApiError(403, AUTH_MESSAGES.DRIVER_NO_WAREHOUSE);
-      }
       if (driver.status !== "active") {
         throw new ApiError(403, AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED);
       }
@@ -190,6 +187,25 @@ const getRoleSpecificInfo = async (user) => {
       }
 
       roleInfo.accountantId = accountant._id;
+      break;
+    }
+
+    case ROLES.FLEET_MANAGER: {
+      let fleetManager;
+      try {
+        fleetManager = await fleetManagerService.getByUserId(user._id);
+      } catch (error) {
+        if (error instanceof ApiError && error.statusCode === 404) {
+          throw new ApiError(403, AUTH_MESSAGES.FLEET_MANAGER_PROFILE_MISSING);
+        }
+        throw error;
+      }
+
+      if (fleetManager.status !== "active") {
+        throw new ApiError(403, AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED);
+      }
+
+      roleInfo.fleetManagerId = fleetManager._id;
       break;
     }
 

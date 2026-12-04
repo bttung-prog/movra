@@ -21,28 +21,36 @@ driverRouter.post(
 
 driverRouter.get(
   "/",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(driverValidator.getAllSchema, "query"),
   driverController.getAll,
 );
 
 driverRouter.get(
   "/code/:driverCode",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(driverValidator.driverCodeParamSchema, "params"),
   driverController.getByCode,
 );
 
 driverRouter.get(
   "/:driverId",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(driverValidator.driverIdParamSchema, "params"),
   driverController.getById,
 );
 
 driverRouter.patch(
-  "/:driverId/renew-license",
+  "/:driverId/status",
   authorize(ROLES.ADMIN),
+  validate(driverValidator.driverIdParamSchema, "params"),
+  validate(driverValidator.updateStatusSchema),
+  driverController.updateStatus,
+);
+
+driverRouter.patch(
+  "/:driverId/renew-license",
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(driverValidator.driverIdParamSchema, "params"),
   validate(driverValidator.renewLicenseSchema),
   driverController.renewLicense,
@@ -50,7 +58,7 @@ driverRouter.patch(
 
 driverRouter.patch(
   "/:driverId",
-  authorize(ROLES.ADMIN),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(driverValidator.driverIdParamSchema, "params"),
   validate(driverValidator.updateSchema),
   driverController.update,

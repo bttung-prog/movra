@@ -10,8 +10,6 @@ const objectId = Joi.string()
 const createSchema = Joi.object({
   userId: objectId.required(),
 
-  warehouseId: objectId.required(),
-
   idCardNumber: Joi.string().trim().required(),
 
   dateOfBirth: Joi.date().less("now").required(),
@@ -45,16 +43,17 @@ const createSchema = Joi.object({
 });
 
 const updateSchema = Joi.object({
-  warehouseId: objectId,
-  currentVehicleId: objectId.allow(null),
   address: Joi.string().trim(),
   licenseExpiryDate: Joi.date().greater("now"),
-  status: Joi.string().valid("active", "inactive", "suspended"),
 })
   .min(1)
   .messages({
     "object.min": "At least one field must be provided for update",
   });
+
+const updateStatusSchema = Joi.object({
+  status: Joi.string().valid("active", "inactive", "suspended").required(),
+});
 
 const renewLicenseSchema = Joi.object({
   newExpiryDate: Joi.date().greater("now").required(),
@@ -72,12 +71,12 @@ const getAllSchema = Joi.object({
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(100).default(10),
   status: Joi.string().valid("active", "inactive", "suspended"),
-  warehouseId: objectId,
 });
 
 export default {
   createSchema,
   updateSchema,
+  updateStatusSchema,
   renewLicenseSchema,
   driverIdParamSchema,
   driverCodeParamSchema,

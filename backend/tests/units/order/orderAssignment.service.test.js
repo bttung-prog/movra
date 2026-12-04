@@ -312,6 +312,39 @@ describe("orderAssignment.service", () => {
       const [logs] = mocks.insertManyTrackingLogs.mock.calls[0];
       expect(logs).toHaveLength(3);
     });
+
+    it("assigns pickup orders to a pending_assignment trip without marking them driver_assigned yet", async () => {
+      const pendingTrip = {
+        ...baseTrip,
+        status: TRIP_STATUSES.PENDING_ASSIGNMENT,
+        vehicleId: null,
+        driverId: null,
+      };
+      mocks.getTripById.mockResolvedValue(pendingTrip);
+
+      const result = await orderAssignmentService.assignOrdersToTrip({
+        tripId: "trip-1",
+        orderIds: ["order-1"],
+      });
+
+      expect(result).toEqual({ assignedCount: 1, tripId: "trip-1" });
+      expect(mocks.updateMany).toHaveBeenCalledWith(
+        expect.anything(),
+        { tripId: "trip-1", warehouseId: "wh-1" },
+        session,
+      );
+      expect(mocks.insertManyTrackingLogs).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            orderId: "order-1",
+            tripId: "trip-1",
+            status: ORDER_STATUSES.CREATED,
+          }),
+        ],
+        session,
+      );
+      expect(mocks.notifyTripOrdersUpdated).not.toHaveBeenCalled();
+    });
   });
 
   describe("unassignOrdersFromTrip", () => {
@@ -422,6 +455,72 @@ describe("orderAssignment.service", () => {
       expect(bulkOps).toHaveLength(3);
       expect(mocks.syncTotalOrders).toHaveBeenCalledTimes(1);
       expect(mocks.syncTotalOrders).toHaveBeenCalledWith(["trip-1"], session);
+    });
+
+    it("unassigns created orders from a pending_assignment or cancelled trip", async () => {
+      mocks.getTripByIds.mockResolvedValue([
+        {
+          ...baseTrip,
+          _id: "trip-pending",
+          status: TRIP_STATUSES.PENDING_ASSIGNMENT,
+          driverId: null,
+          vehicleId: null,
+        },
+        {
+          ...baseTrip,
+          _id: "trip-cancelled",
+          status: TRIP_STATUSES.CANCELLED,
+          driverId: null,
+          vehicleId: null,
+        },
+      ]);
+      mocks.findByIds.mockResolvedValue([
+        {
+          ...baseOrder,
+          _id: "order-pending",
+          tripId: "trip-pending",
+          status: ORDER_STATUSES.CREATED,
+        },
+        {
+          ...baseOrder,
+          _id: "order-cancelled",
+          tripId: "trip-cancelled",
+          status: ORDER_STATUSES.CREATED,
+        },
+      ]);
+
+      const result = await orderAssignmentService.unassignOrdersFromTrip({
+        orderIds: ["order-pending", "order-cancelled"],
+      });
+
+      expect(result).toEqual({ unassignedCount: 2 });
+      const [bulkOps] = mocks.bulkWrite.mock.calls[0];
+      expect(bulkOps).toEqual([
+        expect.objectContaining({
+          updateOne: expect.objectContaining({
+            filter: expect.objectContaining({
+              _id: "order-pending",
+              tripId: "trip-pending",
+              status: ORDER_STATUSES.CREATED,
+            }),
+            update: {
+              $set: { tripId: null, status: ORDER_STATUSES.CREATED },
+            },
+          }),
+        }),
+        expect.objectContaining({
+          updateOne: expect.objectContaining({
+            filter: expect.objectContaining({
+              _id: "order-cancelled",
+              tripId: "trip-cancelled",
+              status: ORDER_STATUSES.CREATED,
+            }),
+            update: {
+              $set: { tripId: null, status: ORDER_STATUSES.CREATED },
+            },
+          }),
+        }),
+      ]);
     });
   });
 

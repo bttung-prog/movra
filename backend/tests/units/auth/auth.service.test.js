@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => ({
   getStaffByUserId: vi.fn(),
   getDispatcherByUserId: vi.fn(),
   getAccountantByUserId: vi.fn(),
+  getFleetManagerByUserId: vi.fn(),
 }));
 
 vi.mock("../../../src/modules/user/user.service.js", () => ({
@@ -112,6 +113,10 @@ vi.mock("../../../src/modules/dispatcher/dispatcher.service.js", () => ({
 
 vi.mock("../../../src/modules/accountant/accountant.service.js", () => ({
   default: { getByUserId: mocks.getAccountantByUserId },
+}));
+
+vi.mock("../../../src/modules/fleetManager/fleetManager.service.js", () => ({
+  default: { getByUserId: mocks.getFleetManagerByUserId },
 }));
 
 import {
@@ -615,7 +620,30 @@ describe("authService role-specific access", () => {
     expect(mocks.generateAccessToken).not.toHaveBeenCalled();
   });
 
-  it("rejects a driver without an assigned warehouse", async () => {
+  it("includes the active fleet manager profile in the login token", async () => {
+    const fmUser = {
+      ...activeUser,
+      role: ROLES.FLEET_MANAGER,
+    };
+    mocks.getUserByEmail.mockResolvedValue(fmUser);
+    mocks.getFleetManagerByUserId.mockResolvedValue({
+      _id: "fleet-manager-1",
+      status: "active",
+    });
+
+    await authService.login({
+      email: fmUser.email,
+      password: "password",
+    });
+
+    expect(mocks.generateAccessToken).toHaveBeenCalledWith({
+      userId: fmUser._id,
+      role: ROLES.FLEET_MANAGER,
+      fleetManagerId: "fleet-manager-1",
+    });
+  });
+
+  it("allows an active driver without warehouseId to log in", async () => {
     mocks.getUserByEmail.mockResolvedValue({
       ...activeUser,
       role: ROLES.DRIVER,
@@ -623,14 +651,34 @@ describe("authService role-specific access", () => {
     mocks.getDriverByUserId.mockResolvedValue({
       _id: "driver-1",
       status: USER_STATUSES.ACTIVE,
-      warehouseId: null,
     });
+
+    await authService.login({
+      email: activeUser.email,
+      password: "password",
+    });
+
+    expect(mocks.generateAccessToken).toHaveBeenCalledWith({
+      userId: activeUser._id,
+      role: ROLES.DRIVER,
+      driverId: "driver-1",
+    });
+  });
+
+  it("rejects a fleet manager whose profile is missing", async () => {
+    mocks.getUserByEmail.mockResolvedValue({
+      ...activeUser,
+      role: ROLES.FLEET_MANAGER,
+    });
+    mocks.getFleetManagerByUserId.mockRejectedValue(
+      new ApiError(404, "Not found"),
+    );
 
     await expect(
       authService.login({ email: activeUser.email, password: "password" }),
     ).rejects.toMatchObject({
       statusCode: 403,
-      message: AUTH_MESSAGES.DRIVER_NO_WAREHOUSE,
+      message: AUTH_MESSAGES.FLEET_MANAGER_PROFILE_MISSING,
     });
   });
 });

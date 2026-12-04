@@ -11,8 +11,7 @@ import { escapeRegex } from "../../utils/regexUtils.js";
 
 import userService from "../user/user.service.js";
 import warehouseService from "../warehouse/warehouse.service.js";
-import driverService from "../driver/driver.service.js";
-import vehicleService from "../vehicle/vehicle.service.js";
+import routeService from "../route/route.service.js";
 import tripService from "../trip/trip.service.js";
 import orderService from "../order/order.service.js";
 
@@ -209,32 +208,22 @@ const getDashboardStats = async (userId, user = null) => {
     throw new ApiError(404, DISPATCHER_MESSAGES.NOT_FOUND);
   }
 
-  const warehouseId = dispatcher.warehouseId._id || dispatcher.warehouseId;
-
   const [
-    allDriversRes,
-    activeDriversRes,
-    availableVehiclesRes,
-    tripsInProgressCount,
+    tripsPendingAssignmentCount,
     tripsPlannedCount,
+    tripsInProgressCount,
     unassignedOrdersCount,
   ] = await Promise.all([
-    driverService.getAll({ filter: { warehouseId }, limit: 1 }),
-    driverService.getAll({
-      filter: { warehouseId, status: "active" },
-      limit: 1,
-    }),
-    vehicleService.getAll({
-      filter: { status: "available" },
-      limit: 1,
-      user,
-    }),
     tripService.countAll({
-      filter: { status: "in_progress", deletedAt: null },
+      filter: { status: "pending_assignment", deletedAt: null },
       user,
     }),
     tripService.countAll({
       filter: { status: "planned", deletedAt: null },
+      user,
+    }),
+    tripService.countAll({
+      filter: { status: "in_progress", deletedAt: null },
       user,
     }),
     orderService.countAll({
@@ -255,14 +244,8 @@ const getDashboardStats = async (userId, user = null) => {
       user: dispatcher.userId,
     },
     stats: {
-      drivers: {
-        total: allDriversRes.pagination?.totalDrivers || 0,
-        active: activeDriversRes.pagination?.totalDrivers || 0,
-      },
-      vehicles: {
-        available: availableVehiclesRes.pagination?.total || 0,
-      },
       trips: {
+        pendingAssignment: tripsPendingAssignmentCount || 0,
         planned: tripsPlannedCount || 0,
         inProgress: tripsInProgressCount || 0,
       },
@@ -283,17 +266,15 @@ const getResources = async (
     throw new ApiError(404, DISPATCHER_MESSAGES.NOT_FOUND);
   }
 
-  const warehouseId = dispatcher.warehouseId._id || dispatcher.warehouseId;
-
-  const [driversRes, vehiclesRes] = await Promise.all([
-    driverService.getAll({
-      filter: { warehouseId, status: "active" },
+  const [routesRes, tripsRes] = await Promise.all([
+    routeService.getAll({
+      filter: { status: "active" },
       page,
       limit,
       user,
     }),
-    vehicleService.getAll({
-      filter: { status: "available" },
+    tripService.getAll({
+      filter: { status: { $in: ["pending_assignment", "planned"] } },
       page,
       limit,
       user,
@@ -301,11 +282,11 @@ const getResources = async (
   ]);
 
   return {
-    drivers: driversRes.data || [],
-    vehicles: vehiclesRes.data || [],
+    routes: routesRes.data || [],
+    trips: tripsRes.data || [],
     pagination: {
-      drivers: driversRes.pagination,
-      vehicles: vehiclesRes.pagination,
+      routes: routesRes.pagination,
+      trips: tripsRes.pagination,
     },
   };
 };

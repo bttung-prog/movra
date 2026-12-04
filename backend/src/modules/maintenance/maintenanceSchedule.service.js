@@ -1,11 +1,9 @@
-import { ROLES } from "../../constants/roles.js";
 import { MAINTENANCE_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 
 import vehicleService from "../vehicle/vehicle.service.js";
 
-import maintenanceAccess from "./maintenance.access.js";
 import maintenanceScheduleRepository from "./maintenanceSchedule.repository.js";
 
 const create = async (
@@ -42,12 +40,9 @@ const create = async (
   });
 };
 
-const getAll = async ({ filter = {}, page = 1, limit = 10, user = null }) => {
+const getAll = async ({ filter = {}, page = 1, limit = 10 }) => {
   const skip = (page - 1) * limit;
-  const finalFilter = await maintenanceAccess.scopeVehicleFilter(
-    { deletedAt: null, ...filter },
-    user,
-  );
+  const finalFilter = { deletedAt: null, ...filter };
 
   const [schedules, total] = await Promise.all([
     maintenanceScheduleRepository.find({
@@ -80,7 +75,6 @@ const getById = async (scheduleId, requireNotDeleted = true, user = null) => {
     throw new ApiError(400, MAINTENANCE_MESSAGES.ALREADY_DELETED);
   }
 
-  await maintenanceAccess.checkDriverVehicleAccess(user, schedule.vehicleId);
   await vehicleService.getById(schedule.vehicleId, user);
 
   return schedule;
@@ -93,7 +87,6 @@ const getByVehicleId = async ({
   limit = 10,
   user = null,
 }) => {
-  await maintenanceAccess.checkDriverVehicleAccess(user, vehicleId);
   await vehicleService.getById(vehicleId, user);
 
   const skip = (page - 1) * limit;
@@ -120,17 +113,11 @@ const getByVehicleId = async ({
   };
 };
 
-const getUpcomingMaintenances = async ({ daysAhead = 7, user = null }) => {
+const getUpcomingMaintenances = async ({ daysAhead = 7 }) => {
   const targetDate = new Date();
   targetDate.setDate(targetDate.getDate() + Number(daysAhead));
 
-  let vehicleIds = null;
-  if (user?.role === ROLES.DISPATCHER) {
-    vehicleIds = await vehicleService.getIdsByWarehouseId(user.warehouseId);
-  } else if (user?.role === ROLES.DRIVER) {
-    vehicleIds = await maintenanceAccess.getDriverVehicleIds(user);
-  }
-  return maintenanceScheduleRepository.findUpcoming(targetDate, vehicleIds);
+  return maintenanceScheduleRepository.findUpcoming(targetDate, null);
 };
 
 const updateById = async (scheduleId, updateData, user = null) => {

@@ -13,28 +13,28 @@ const maintenanceRouter = express.Router();
 // --- SCHEDULES ---
 maintenanceRouter.post(
   "/schedules",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(maintenanceValidator.createScheduleSchema),
   maintenanceController.createSchedule,
 );
 
 maintenanceRouter.get(
   "/schedules",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(maintenanceValidator.schedulePaginationSchema, "query"),
   maintenanceController.getAllSchedules,
 );
 
 maintenanceRouter.get(
   "/schedules/upcoming",
-  authorize(ROLES.ADMIN, ROLES.DRIVER, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(maintenanceValidator.upcomingQuerySchema, "query"),
   maintenanceController.getUpcomingMaintenances,
 );
 
 maintenanceRouter.get(
   "/schedules/vehicles/:vehicleId",
-  authorize(ROLES.ADMIN, ROLES.DRIVER, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(maintenanceValidator.vehicleIdParamSchema, "params"),
   validate(maintenanceValidator.schedulePaginationSchema, "query"),
   maintenanceController.getSchedulesByVehicleId,
@@ -42,14 +42,14 @@ maintenanceRouter.get(
 
 maintenanceRouter.get(
   "/schedules/:scheduleId",
-  authorize(ROLES.ADMIN, ROLES.DRIVER, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(maintenanceValidator.scheduleIdParamSchema, "params"),
   maintenanceController.getScheduleById,
 );
 
 maintenanceRouter.patch(
   "/schedules/:scheduleId",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(maintenanceValidator.scheduleIdParamSchema, "params"),
   validate(maintenanceValidator.updateScheduleSchema),
   maintenanceController.updateSchedule,
@@ -57,14 +57,14 @@ maintenanceRouter.patch(
 
 maintenanceRouter.delete(
   "/schedules/:scheduleId",
-  authorize(ROLES.ADMIN),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(maintenanceValidator.scheduleIdParamSchema, "params"),
   maintenanceController.deleteSchedule,
 );
 
 maintenanceRouter.patch(
   "/schedules/:scheduleId/restore",
-  authorize(ROLES.ADMIN),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(maintenanceValidator.scheduleIdParamSchema, "params"),
   maintenanceController.restoreSchedule,
 );
@@ -72,28 +72,28 @@ maintenanceRouter.patch(
 // --- LOGS ---
 maintenanceRouter.post(
   "/logs",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.DRIVER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(maintenanceValidator.createLogSchema),
   maintenanceController.createLog,
 );
 
 maintenanceRouter.get(
   "/logs",
-  authorize(ROLES.ADMIN, ROLES.DRIVER, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(maintenanceValidator.logPaginationSchema, "query"),
   maintenanceController.getLogs,
 );
 
 maintenanceRouter.get(
   "/logs/:logId",
-  authorize(ROLES.ADMIN, ROLES.DRIVER, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(maintenanceValidator.logIdParamSchema, "params"),
   maintenanceController.getLogById,
 );
 
 maintenanceRouter.post(
   "/logs/:logId/events",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.DRIVER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(maintenanceValidator.logIdParamSchema, "params"),
   validate(maintenanceValidator.createLogEventSchema),
   maintenanceController.createLogEvent,
@@ -102,14 +102,14 @@ maintenanceRouter.post(
 // --- COSTS ---
 maintenanceRouter.get(
   "/costs/total",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER, ROLES.ACCOUNTANT),
   validate(maintenanceValidator.getCostSchema, "query"),
   maintenanceController.getTotalCost,
 );
 
 maintenanceRouter.get(
   "/costs/vehicles/:vehicleId",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER),
+  authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER, ROLES.ACCOUNTANT),
   validate(maintenanceValidator.vehicleIdParamSchema, "params"),
   validate(maintenanceValidator.getCostByVehicleSchema, "query"),
   maintenanceController.getTotalCostByVehicle,

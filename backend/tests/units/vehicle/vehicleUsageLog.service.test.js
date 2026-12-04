@@ -315,21 +315,19 @@ describe("vehicleUsageLogService", () => {
       });
     });
 
-    it("rejects when driver attempts to check out another driver's log", async () => {
-      mocks.driverGetByUserId.mockResolvedValue({
-        _id: "other-driver-id",
+    it("allows fleet manager to check out any fleet usage log", async () => {
+      mocks.logUpdateById.mockResolvedValue({
+        _id: logId,
+        endOdo: 1200,
       });
 
       await expect(
         vehicleUsageLogService.checkOut({
           logId,
           endOdo: 1200,
-          user: { role: ROLES.DRIVER, userId: "user-driver-id" },
+          user: { role: ROLES.FLEET_MANAGER, userId: "user-fm-id" },
         }),
-      ).rejects.toMatchObject({
-        statusCode: 403,
-        message: VEHICLE_MESSAGES.LOG_ACCESS_DENIED,
-      });
+      ).resolves.toEqual({ _id: logId, endOdo: 1200 });
     });
   });
 

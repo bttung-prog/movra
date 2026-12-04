@@ -43,10 +43,7 @@ const findUpcoming = (targetDate, vehicleIds = null) => {
     ],
     ...(vehicleIds ? { vehicleId: { $in: vehicleIds } } : {}),
   })
-    .populate(
-      "vehicleId",
-      "plateNumber brand model currentOdometer warehouseId status",
-    )
+    .populate("vehicleId", "plateNumber brand model currentOdometer status")
     .sort({ nextDueDate: 1 })
     .lean()
     .then((schedules) =>
@@ -75,7 +72,7 @@ const findReminderCandidates = (targetDate) => {
       { nextDueKm: { $ne: null } },
     ],
   })
-    .populate("vehicleId", "plateNumber currentOdometer warehouseId status")
+    .populate("vehicleId", "plateNumber currentOdometer status")
     .lean();
 };
 

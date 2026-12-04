@@ -1,17 +1,15 @@
 import mongoose from "mongoose";
 
 import Trip from "./trip.js";
-import Vehicle from "../vehicle/vehicle.js";
-import Driver from "../driver/driver.js";
 
 const TRIP_POPULATE = [
   {
     path: "vehicleId",
-    select: "plateNumber capacityWeight capacityVolume warehouseId",
+    select: "plateNumber capacityWeight capacityVolume",
   },
   {
     path: "driverId",
-    select: "driverCode idCardNumber warehouseId",
+    select: "driverCode idCardNumber",
     populate: { path: "userId", select: "fullName phone" },
   },
   {
@@ -85,17 +83,10 @@ const findActiveByVehicleId = (vehicleId, session = null) => {
   return query.lean();
 };
 
-const findIdsByWarehouseId = (warehouseId, driverIds = [], vehicleIds = []) => {
+const findIdsByWarehouseId = (warehouseId) => {
   return Trip.distinct("_id", {
     deletedAt: null,
-    $or: [
-      { warehouseId },
-      {
-        warehouseId: null,
-        driverId: { $in: driverIds },
-        vehicleId: { $in: vehicleIds },
-      },
-    ],
+    warehouseId,
   });
 };
 
@@ -118,9 +109,9 @@ const findByIds = (tripIds = [], session = null) => {
     .select("tripCode totalOrder status type warehouseId driverId vehicleId")
     .populate({
       path: "vehicleId",
-      select: "plateNumber capacityWeight capacityVolume warehouseId",
+      select: "plateNumber capacityWeight capacityVolume",
     })
-    .populate({ path: "driverId", select: "warehouseId userId" });
+    .populate({ path: "driverId", select: "driverCode userId" });
   if (session) query.session(session);
   return query.lean();
 };
@@ -148,32 +139,15 @@ const findOverlappingTrip = ({
   if (vehicleId) orConditions.push({ vehicleId });
   if (driverId) orConditions.push({ driverId });
 
-  if (orConditions.length > 0) {
-    filter.$or = orConditions;
+  if (orConditions.length === 0) {
+    return Promise.resolve(null);
   }
+
+  filter.$or = orConditions;
 
   const query = Trip.findOne(filter);
   if (session) query.session(session);
   return query.lean();
-};
-
-const lockScheduleResources = async ({ vehicleId, driverId }, session) => {
-  for (const [Model, resourceId] of [
-    [Vehicle, vehicleId],
-    [Driver, driverId],
-  ]) {
-    if (!resourceId) continue;
-
-    const result = await Model.updateOne(
-      { _id: resourceId },
-      { $inc: { tripScheduleVersion: 1 } },
-      { session, timestamps: false },
-    );
-
-    if (result.matchedCount !== 1) return false;
-  }
-
-  return true;
 };
 
 const updateById = (tripId, updateData, session = null) => {
@@ -218,26 +192,23 @@ const restoreById = (tripId, session = null) => {
   );
 };
 
-const driverWarehouseStages = (warehouseId) =>
+const warehouseMatchStages = (warehouseId) =>
   warehouseId
     ? [
         {
-          $lookup: {
-            from: "drivers",
-            localField: "driverId",
-            foreignField: "_id",
-            as: "dashboardDriver",
+          $match: {
+            warehouseId: mongoose.Types.ObjectId.createFromHexString(
+              String(warehouseId),
+            ),
           },
         },
-        { $unwind: "$dashboardDriver" },
-        { $match: { "dashboardDriver.warehouseId": warehouseId } },
       ]
     : [];
 
 const countByStatus = (filter = { deletedAt: null }, warehouseId = null) => {
   return Trip.aggregate([
     { $match: filter },
-    ...driverWarehouseStages(warehouseId),
+    ...warehouseMatchStages(warehouseId),
     {
       $group: {
         _id: "$status",
@@ -249,8 +220,14 @@ const countByStatus = (filter = { deletedAt: null }, warehouseId = null) => {
 
 const getTopDriverPerformance = ({ limit = 5, warehouseId = null } = {}) => {
   return Trip.aggregate([
-    { $match: { status: "completed", deletedAt: null } },
-    ...driverWarehouseStages(warehouseId),
+    {
+      $match: {
+        status: "completed",
+        deletedAt: null,
+        driverId: { $ne: null },
+      },
+    },
+    ...warehouseMatchStages(warehouseId),
     {
       $group: {
         _id: "$driverId",
@@ -308,7 +285,6 @@ export default {
   findByCode,
   findByIds,
   findOverlappingTrip,
-  lockScheduleResources,
   updateById,
   setTotalOrder,
   setTotalOrders,

@@ -3,9 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getUserById: vi.fn(),
   updateUserStatus: vi.fn(),
-  getWarehouseById: vi.fn(),
-  getVehicleById: vi.fn(),
-  assignVehicleToWarehouse: vi.fn(),
   countActiveTripsByDriverId: vi.fn(),
   checkIdentityConflict: vi.fn(),
   findByCode: vi.fn(),
@@ -16,10 +13,6 @@ const mocks = vi.hoisted(() => ({
   updateById: vi.fn(),
   deleteById: vi.fn(),
   findByUserId: vi.fn(),
-  findByCurrentVehicleId: vi.fn(),
-  findVehicleIdsByWarehouseId: vi.fn(),
-  findIdsByWarehouseId: vi.fn(),
-  countActiveByWarehouseId: vi.fn(),
   renewLicense: vi.fn(),
   generateCode: vi.fn(),
 }));
@@ -28,17 +21,6 @@ vi.mock("../../../src/modules/user/user.service.js", () => ({
   default: {
     getById: mocks.getUserById,
     updateStatus: mocks.updateUserStatus,
-  },
-}));
-
-vi.mock("../../../src/modules/warehouse/warehouse.service.js", () => ({
-  default: { getById: mocks.getWarehouseById },
-}));
-
-vi.mock("../../../src/modules/vehicle/vehicle.service.js", () => ({
-  default: {
-    getById: mocks.getVehicleById,
-    assignToWarehouse: mocks.assignVehicleToWarehouse,
   },
 }));
 
@@ -57,10 +39,6 @@ vi.mock("../../../src/modules/driver/driver.repository.js", () => ({
     updateById: mocks.updateById,
     deleteById: mocks.deleteById,
     findByUserId: mocks.findByUserId,
-    findByCurrentVehicleId: mocks.findByCurrentVehicleId,
-    findVehicleIdsByWarehouseId: mocks.findVehicleIdsByWarehouseId,
-    findIdsByWarehouseId: mocks.findIdsByWarehouseId,
-    countActiveByWarehouseId: mocks.countActiveByWarehouseId,
     renewLicense: mocks.renewLicense,
   },
 }));
@@ -72,19 +50,15 @@ vi.mock("../../../src/utils/generateCode.js", () => ({
 import {
   DRIVER_MESSAGES,
   USER_MESSAGES,
-  WAREHOUSE_MESSAGES,
 } from "../../../src/constants/messages.js";
 import { ROLES } from "../../../src/constants/roles.js";
-import { USER_STATUSES } from "../../../src/constants/userStatuses.js";
 import driverService from "../../../src/modules/driver/driver.service.js";
 
 const driverId = "driver-1";
-const warehouseId = "warehouse-1";
 const validExpiryDate = "2035-01-01T00:00:00.000Z";
 
 const validCreatePayload = {
   userId: "user-1",
-  warehouseId,
   idCardNumber: "012345678901",
   dateOfBirth: "1990-01-01",
   gender: "female",
@@ -97,15 +71,12 @@ const validCreatePayload = {
 const existingDriver = {
   _id: driverId,
   userId: "user-1",
-  warehouseId,
-  currentVehicleId: null,
   status: "active",
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getUserById.mockResolvedValue({ role: ROLES.DRIVER });
-  mocks.getWarehouseById.mockResolvedValue({ _id: warehouseId });
   mocks.checkIdentityConflict.mockResolvedValue(null);
   mocks.findByCode.mockResolvedValue(null);
   mocks.generateCode.mockReturnValue("DR-0001");
@@ -126,11 +97,6 @@ describe("driverService.create", () => {
 
     expect(createdDriver).toEqual({ _id: driverId, driverCode: "DR-0001" });
     expect(mocks.getUserById).toHaveBeenCalledWith("user-1", session);
-    expect(mocks.getWarehouseById).toHaveBeenCalledWith(
-      warehouseId,
-      true,
-      true,
-    );
     expect(mocks.checkIdentityConflict).toHaveBeenCalledWith(
       {
         userId: "user-1",
@@ -192,7 +158,7 @@ describe("driverService.create", () => {
 });
 
 describe("driverService.getAll", () => {
-  it("paginates driver results and restricts dispatchers to their warehouse", async () => {
+  it("paginates driver results across the shared fleet for fleet managers", async () => {
     const drivers = [{ _id: driverId }];
     mocks.findAll.mockResolvedValue(drivers);
     mocks.countAll.mockResolvedValue(21);
@@ -202,31 +168,18 @@ describe("driverService.getAll", () => {
         filter: { status: "active" },
         page: 2,
         limit: 10,
-        user: { role: ROLES.DISPATCHER, warehouseId },
+        user: { role: ROLES.FLEET_MANAGER, userId: "fm-1" },
       }),
     ).resolves.toEqual({
       data: drivers,
       pagination: { page: 2, limit: 10, totalDrivers: 21, totalPages: 3 },
     });
     expect(mocks.findAll).toHaveBeenCalledWith({
-      filter: { status: "active", warehouseId },
+      filter: { status: "active" },
       skip: 10,
       limit: 10,
     });
-    expect(mocks.countAll).toHaveBeenCalledWith({
-      status: "active",
-      warehouseId,
-    });
-  });
-
-  it("rejects a dispatcher without an assigned warehouse", async () => {
-    await expect(
-      driverService.getAll({ user: { role: ROLES.DISPATCHER } }),
-    ).rejects.toMatchObject({
-      statusCode: 403,
-      message: WAREHOUSE_MESSAGES.DISPATCHER_NOT_ASSIGNED,
-    });
-    expect(mocks.findAll).not.toHaveBeenCalled();
+    expect(mocks.countAll).toHaveBeenCalledWith({ status: "active" });
   });
 });
 
@@ -263,7 +216,7 @@ describe("driverService.getById and updateById", () => {
     mocks.countActiveTripsByDriverId.mockResolvedValue(1);
 
     await expect(
-      driverService.updateById(driverId, { status: "inactive" }),
+      driverService.updateStatus(driverId, "inactive"),
     ).rejects.toMatchObject({
       statusCode: 400,
       message: DRIVER_MESSAGES.CANNOT_DEACTIVATE_ACTIVE_TRIPS,
@@ -271,21 +224,24 @@ describe("driverService.getById and updateById", () => {
     expect(mocks.updateById).not.toHaveBeenCalled();
   });
 
-  it("blocks assigning a vehicle from another warehouse", async () => {
-    mocks.getVehicleById.mockResolvedValue({
-      warehouseId: "another-warehouse",
-      status: "active",
-      plateNumber: "ABC-123",
-    });
+  it("updates driver status and syncs the linked user status using an external session", async () => {
+    const session = { id: "tx-1" };
+    const updatedDriver = { ...existingDriver, status: "suspended" };
+    mocks.updateById.mockResolvedValue(updatedDriver);
 
     await expect(
-      driverService.updateById(driverId, { currentVehicleId: "vehicle-1" }),
-    ).rejects.toMatchObject({
-      statusCode: 400,
-      message: WAREHOUSE_MESSAGES.ACCESS_DENIED,
-    });
-    expect(mocks.assignVehicleToWarehouse).not.toHaveBeenCalled();
-    expect(mocks.updateById).not.toHaveBeenCalled();
+      driverService.updateStatus(driverId, "suspended", session),
+    ).resolves.toEqual(updatedDriver);
+    expect(mocks.updateById).toHaveBeenCalledWith(
+      driverId,
+      { status: "suspended" },
+      session,
+    );
+    expect(mocks.updateUserStatus).toHaveBeenCalledWith(
+      "user-1",
+      "inactive",
+      session,
+    );
   });
 
   it("updates driver data when there are no active trips to prevent the change", async () => {

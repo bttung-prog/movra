@@ -11,29 +11,15 @@ import {
   getReferenceIdString,
 } from "../../utils/actor.util.js";
 
-import dispatcherRepository from "../dispatcher/dispatcher.repository.js";
 import accountantRepository from "../accountant/accountant.repository.js";
+import fleetManagerRepository from "../fleetManager/fleetManager.repository.js";
 import notificationService from "../notification/notification.service.js";
 
 const getVehicleId = (vehicle) => getReferenceIdString(vehicle?._id || vehicle);
 
-const getVehicleWarehouseId = (vehicle) =>
-  getReferenceIdString(vehicle?.warehouseId);
-
-const getDispatcherUserIds = async (vehicle) => {
-  const warehouseId = getVehicleWarehouseId(vehicle);
-  if (!warehouseId) return [];
-
-  const dispatchers =
-    await dispatcherRepository.findActiveByWarehouseId(warehouseId);
-
-  return [
-    ...new Set(
-      (dispatchers || [])
-        .map((dispatcher) => getReferenceIdString(dispatcher?.userId))
-        .filter(Boolean),
-    ),
-  ];
+const getFleetManagerUserIds = async (_vehicle = null) => {
+  const userIds = await fleetManagerRepository.findActiveUserIds();
+  return [...new Set((userIds || []).map((id) => String(id)).filter(Boolean))];
 };
 
 const getAccountantUserIds = async () => {
@@ -87,7 +73,6 @@ const buildNotification = ({
       currentOdometer: vehicle?.currentOdometer ?? null,
       cost: log?.cost ?? null,
       status: log?.status || schedule?.status || null,
-      warehouseId: getVehicleWarehouseId(vehicle),
       ...extraData,
     },
   };
@@ -115,10 +100,13 @@ const notifyMaintenanceStarted = async ({
   if (!vehicle || vehicle.status === VEHICLE_STATUSES.RETIRED) return 0;
 
   const actorUserId = getActorUserIdString(actor);
-  const dispatcherUserIds = await getDispatcherUserIds(vehicle);
   const plannedTrips = (activeTrips || []).filter(
     (trip) => trip.status === "planned",
   );
+  const recipientIds = (await getFleetManagerUserIds(vehicle)).filter(
+    (userId) => userId !== actorUserId,
+  );
+
   const tripCodes = plannedTrips.map((trip) => trip.tripCode).join(", ");
 
   const title =
@@ -130,8 +118,7 @@ const notifyMaintenanceStarted = async ({
       ? `Phương tiện ${vehicle.plateNumber} đã được đưa vào bảo dưỡng. Phương tiện này đang được gán cho các chuyến xe đã lên kế hoạch (${tripCodes}). Vui lòng điều phối phương tiện thay thế.`
       : `Phương tiện ${vehicle.plateNumber} đã được đưa vào bảo dưỡng.`;
 
-  const notifications = dispatcherUserIds
-    .filter((userId) => userId !== actorUserId)
+  const notifications = recipientIds
     .map((userId) =>
       buildNotification({
         userId,
@@ -139,7 +126,9 @@ const notifyMaintenanceStarted = async ({
         vehicle,
         title,
         message,
-        extraData: { tripId: plannedTrips[0]?._id || null },
+        extraData: {
+          tripId: plannedTrips[0]?._id || null,
+        },
       }),
     )
     .filter(Boolean);
@@ -157,7 +146,7 @@ const notifyMaintenanceCompleted = async ({
   const actorUserId = getActorUserIdString(actor);
   const recipientIds = [
     ...new Set([
-      ...(await getDispatcherUserIds(vehicle)),
+      ...(await getFleetManagerUserIds(vehicle)),
       ...(await getAccountantUserIds()),
     ]),
   ].filter((userId) => userId !== actorUserId);
@@ -188,10 +177,10 @@ const notifyMaintenanceExited = async ({
   if (!vehicle || vehicle.status === VEHICLE_STATUSES.RETIRED) return 0;
 
   const actorUserId = getActorUserIdString(actor);
-  const dispatcherUserIds = await getDispatcherUserIds(vehicle);
+  const fleetManagerUserIds = await getFleetManagerUserIds(vehicle);
   const logId = getReferenceIdString(log?._id || log);
 
-  const notifications = dispatcherUserIds
+  const notifications = fleetManagerUserIds
     .filter((userId) => userId !== actorUserId)
     .map((userId) =>
       buildNotification({
@@ -216,11 +205,11 @@ const notifyMaintenanceScheduleDue = async ({
   if (!schedule || !vehicle || !phase?.event) return 0;
 
   const actorUserId = getActorUserIdString(actor);
-  const dispatcherUserIds = await getDispatcherUserIds(vehicle);
+  const fleetManagerUserIds = await getFleetManagerUserIds(vehicle);
   const scheduleId = getReferenceIdString(schedule._id || schedule);
   if (!scheduleId) return 0;
 
-  const notifications = dispatcherUserIds
+  const notifications = fleetManagerUserIds
     .filter((userId) => userId !== actorUserId)
     .map((userId) => {
       const cycleKey = buildScheduleCycleKey(schedule, phase);
