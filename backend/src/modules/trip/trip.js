@@ -14,19 +14,19 @@ const tripSchema = new mongoose.Schema(
     vehicleId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Vehicle",
-      required: true,
+      default: null,
     },
 
     driverId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Driver",
-      required: true,
+      default: null,
     },
 
     warehouseId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Warehouse",
-      default: null,
+      required: true,
     },
 
     routeId: {
@@ -43,8 +43,14 @@ const tripSchema = new mongoose.Schema(
     status: {
       type: String,
       required: true,
-      enum: ["planned", "in_progress", "completed", "cancelled"],
-      default: "planned",
+      enum: [
+        "pending_assignment",
+        "planned",
+        "in_progress",
+        "completed",
+        "cancelled",
+      ],
+      default: "pending_assignment",
     },
 
     plannedStart: {

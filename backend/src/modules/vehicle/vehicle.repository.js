@@ -74,31 +74,17 @@ const updateById = (vehicleId, updateData, session = null) => {
   });
 };
 
-const setWarehouseIdIfUnassigned = (vehicleId, warehouseId, session = null) => {
-  return Vehicle.findOneAndUpdate(
-    { _id: vehicleId, warehouseId: null },
-    { $set: { warehouseId } },
-    { new: true, runValidators: true, session },
-  ).lean();
+const incrementTripScheduleVersion = (vehicleId, session = null) => {
+  return Vehicle.updateOne(
+    { _id: vehicleId },
+    { $inc: { tripScheduleVersion: 1 } },
+    { session, timestamps: false },
+  );
 };
 
-const countByStatus = (filter = {}, warehouseId = null) => {
+const countByStatus = (filter = {}) => {
   return Vehicle.aggregate([
     { $match: filter },
-    ...(warehouseId
-      ? [
-          {
-            $lookup: {
-              from: "drivers",
-              localField: "_id",
-              foreignField: "currentVehicleId",
-              as: "dashboardDriver",
-            },
-          },
-          { $unwind: "$dashboardDriver" },
-          { $match: { "dashboardDriver.warehouseId": warehouseId } },
-        ]
-      : []),
     {
       $group: {
         _id: "$status",
@@ -121,6 +107,6 @@ export default {
   countExpiredInsurance,
   findExpiryCandidates,
   updateById,
-  setWarehouseIdIfUnassigned,
+  incrementTripScheduleVersion,
   countByStatus,
 };

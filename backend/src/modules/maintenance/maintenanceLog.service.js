@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 
-import { ROLES } from "../../constants/roles.js";
 import {
   MAINTENANCE_STATUSES,
   MAINTENANCE_STATUS_TRANSITIONS,
@@ -18,7 +17,6 @@ import logger from "../../configs/logger.js";
 
 import maintenanceNotificationService from "./maintenanceNotification.service.js";
 
-import maintenanceAccess from "./maintenance.access.js";
 import maintenanceScheduleService from "./maintenanceSchedule.service.js";
 import maintenanceLogRepository from "./maintenanceLog.repository.js";
 
@@ -121,8 +119,6 @@ const create = async (
   },
   user = null,
 ) => {
-  await maintenanceAccess.checkDriverVehicleAccess(user, vehicleId);
-
   const vehicle = await vehicleService.getById(vehicleId, user);
   if (vehicle.status === VEHICLE_STATUSES.RETIRED) {
     throw new ApiError(400, MAINTENANCE_MESSAGES.VEHICLE_RETIRED);
@@ -165,13 +161,12 @@ const create = async (
   });
 };
 
-const getAll = async ({ filter = {}, page = 1, limit = 10, user = null }) => {
+const getAll = async ({ filter = {}, page = 1, limit = 10 }) => {
   const skip = (page - 1) * limit;
-  const queryFilter = await maintenanceAccess.scopeVehicleFilter(filter, user);
 
   const [logs, total] = await Promise.all([
-    maintenanceLogRepository.findAll({ filter: queryFilter, skip, limit }),
-    maintenanceLogRepository.countAll(queryFilter),
+    maintenanceLogRepository.findAll({ filter, skip, limit }),
+    maintenanceLogRepository.countAll(filter),
   ]);
 
   return {
@@ -193,23 +188,16 @@ const getById = async (logId, user = null) => {
   }
 
   const vehicleId = log.vehicleId?._id || log.vehicleId;
-  await maintenanceAccess.checkDriverVehicleAccess(user, vehicleId);
   await vehicleService.getById(vehicleId, user);
 
   return log;
 };
 
-const getTotalCost = async ({ startDate, endDate, user = null }) => {
-  let vehicleIds = null;
-  if (user?.role === ROLES.DISPATCHER) {
-    vehicleIds = await vehicleService.getIdsByWarehouseId(user.warehouseId);
-  } else if (user?.role === ROLES.DRIVER) {
-    vehicleIds = await maintenanceAccess.getDriverVehicleIds(user);
-  }
+const getTotalCost = async ({ startDate, endDate }) => {
   const result = await maintenanceLogRepository.totalCost(
     new Date(startDate),
     new Date(endDate),
-    vehicleIds,
+    null,
   );
 
   return { totalCost: result[0]?.totalCost || 0 };

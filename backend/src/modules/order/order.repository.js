@@ -367,27 +367,10 @@ const warehouseScopeStages = (warehouseId) =>
   warehouseId
     ? [
         {
-          $lookup: {
-            from: "trips",
-            localField: "tripId",
-            foreignField: "_id",
-            as: "dashboardTrip",
-          },
-        },
-        { $unwind: "$dashboardTrip" },
-        {
-          $lookup: {
-            from: "drivers",
-            localField: "dashboardTrip.driverId",
-            foreignField: "_id",
-            as: "dashboardDriver",
-          },
-        },
-        { $unwind: "$dashboardDriver" },
-        {
           $match: {
-            "dashboardDriver.warehouseId":
-              mongoose.Types.ObjectId.createFromHexString(String(warehouseId)),
+            warehouseId: mongoose.Types.ObjectId.createFromHexString(
+              String(warehouseId),
+            ),
           },
         },
       ]

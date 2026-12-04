@@ -9,17 +9,8 @@ const mocks = vi.hoisted(() => ({
   findById: vi.fn(),
   findByPlateNumber: vi.fn(),
   updateById: vi.fn(),
-  setWarehouseIdIfUnassigned: vi.fn(),
   countOpenUsageLogsByVehicleId: vi.fn(),
-  getVehicleIdsByWarehouseId: vi.fn(),
-  getByCurrentVehicleId: vi.fn(),
   getByUserId: vi.fn(),
-  getDriverById: vi.fn(),
-  getDriverIdsByWarehouseId: vi.fn(),
-  countTrips: vi.fn(),
-  getTripIdsByWarehouseId: vi.fn(),
-  getTripById: vi.fn(),
-  getWarehouseById: vi.fn(),
 }));
 
 vi.mock("../../../src/modules/vehicle/vehicle.repository.js", () => ({
@@ -31,7 +22,6 @@ vi.mock("../../../src/modules/vehicle/vehicle.repository.js", () => ({
     findById: mocks.findById,
     findByPlateNumber: mocks.findByPlateNumber,
     updateById: mocks.updateById,
-    setWarehouseIdIfUnassigned: mocks.setWarehouseIdIfUnassigned,
   },
 }));
 
@@ -49,43 +39,22 @@ vi.mock("../../../src/modules/vehicle/vehicleUsageLog.repository.js", () => ({
 
 vi.mock("../../../src/modules/driver/driver.service.js", () => ({
   default: {
-    getVehicleIdsByWarehouseId: mocks.getVehicleIdsByWarehouseId,
-    getByCurrentVehicleId: mocks.getByCurrentVehicleId,
     getByUserId: mocks.getByUserId,
-    getById: mocks.getDriverById,
-    getIdsByWarehouseId: mocks.getDriverIdsByWarehouseId,
   },
-}));
-
-vi.mock("../../../src/modules/trip/trip.service.js", () => ({
-  default: {
-    countAll: mocks.countTrips,
-    getIdsByWarehouseId: mocks.getTripIdsByWarehouseId,
-    getById: mocks.getTripById,
-  },
-}));
-
-vi.mock("../../../src/modules/warehouse/warehouse.service.js", () => ({
-  default: { getById: mocks.getWarehouseById },
 }));
 
 import { ApiError } from "../../../src/utils/ApiError.js";
-import {
-  VEHICLE_MESSAGES,
-  WAREHOUSE_MESSAGES,
-} from "../../../src/constants/messages.js";
+import { VEHICLE_MESSAGES } from "../../../src/constants/messages.js";
 import { ROLES } from "../../../src/constants/roles.js";
 import vehicleService from "../../../src/modules/vehicle/vehicle.service.js";
 
 const vehicleId = "vehicle-1";
 const vehicleTypeId = "type-1";
-const warehouseId = "warehouse-1";
 
 const existingVehicle = {
   _id: vehicleId,
   plateNumber: "51A-123.45",
   vehicleTypeId,
-  warehouseId: null,
   currentOdometer: 1000,
   status: "available",
 };
@@ -111,30 +80,18 @@ beforeEach(() => {
   mocks.findAll.mockResolvedValue([]);
   mocks.countAll.mockResolvedValue(0);
   mocks.updateById.mockResolvedValue(existingVehicle);
-  mocks.getVehicleIdsByWarehouseId.mockResolvedValue([]);
-  mocks.getByCurrentVehicleId.mockResolvedValue(null);
   mocks.countOpenUsageLogsByVehicleId.mockResolvedValue(0);
 });
 
 describe("vehicleService.create", () => {
-  it("creates a vehicle after checking its type and optional warehouse", async () => {
+  it("creates a vehicle in the shared fleet after checking its type", async () => {
     mocks.create.mockResolvedValue({ _id: vehicleId });
 
-    const result = await vehicleService.create({
-      ...validVehiclePayload,
-      warehouseId,
-    });
+    const result = await vehicleService.create(validVehiclePayload);
 
     expect(result).toEqual({ _id: vehicleId });
-    expect(mocks.getWarehouseById).toHaveBeenCalledWith(
-      warehouseId,
-      true,
-      true,
-    );
-    expect(mocks.create).toHaveBeenCalledWith({
-      ...validVehiclePayload,
-      warehouseId,
-    });
+    expect(mocks.getTypeById).toHaveBeenCalledWith(vehicleTypeId);
+    expect(mocks.create).toHaveBeenCalledWith(validVehiclePayload);
   });
 
   it("rejects duplicate plate numbers before creating a vehicle", async () => {
@@ -165,12 +122,17 @@ describe("vehicleService.create", () => {
 });
 
 describe("vehicleService vehicle access and updates", () => {
-  it("returns paginated vehicles using the provided filter", async () => {
+  it("returns paginated vehicles using the provided filter for fleet managers", async () => {
     const filter = { status: "available" };
     mocks.findAll.mockResolvedValue([existingVehicle]);
     mocks.countAll.mockResolvedValue(11);
 
-    const result = await vehicleService.getAll({ filter, page: 2, limit: 5 });
+    const result = await vehicleService.getAll({
+      filter,
+      page: 2,
+      limit: 5,
+      user: { role: ROLES.FLEET_MANAGER, userId: "fm-1" },
+    });
 
     expect(mocks.findAll).toHaveBeenCalledWith({ filter, skip: 5, limit: 5 });
     expect(mocks.countAll).toHaveBeenCalledWith(filter);
@@ -182,39 +144,6 @@ describe("vehicleService vehicle access and updates", () => {
     });
   });
 
-  it("limits a dispatcher to vehicles in or assigned to their warehouse", async () => {
-    const assignedVehicleIds = ["assigned-vehicle"];
-    const user = { role: ROLES.DISPATCHER, warehouseId };
-    mocks.getVehicleIdsByWarehouseId.mockResolvedValue(assignedVehicleIds);
-
-    await vehicleService.getAll({ user });
-
-    expect(mocks.findAll).toHaveBeenCalledWith({
-      filter: {
-        $and: [
-          {
-            $or: [
-              { warehouseId },
-              { _id: { $in: assignedVehicleIds }, warehouseId: null },
-            ],
-          },
-        ],
-      },
-      skip: 0,
-      limit: 10,
-    });
-  });
-
-  it("rejects a dispatcher without a warehouse", async () => {
-    await expect(
-      vehicleService.getAll({ user: { role: ROLES.DISPATCHER } }),
-    ).rejects.toMatchObject({
-      statusCode: 403,
-      message: WAREHOUSE_MESSAGES.DISPATCHER_NOT_ASSIGNED,
-    });
-    expect(mocks.findAll).not.toHaveBeenCalled();
-  });
-
   it("rejects lookup of an unknown vehicle", async () => {
     mocks.findById.mockResolvedValue(null);
 
@@ -222,17 +151,6 @@ describe("vehicleService vehicle access and updates", () => {
       statusCode: 404,
       message: VEHICLE_MESSAGES.NOT_FOUND,
     });
-  });
-
-  it("does not allow a dispatcher to access an unassigned vehicle outside their assignments", async () => {
-    const user = { role: ROLES.DISPATCHER, warehouseId };
-
-    await expect(vehicleService.getById(vehicleId, user)).rejects.toMatchObject(
-      {
-        statusCode: 403,
-        message: WAREHOUSE_MESSAGES.ACCESS_DENIED,
-      },
-    );
   });
 
   it("rejects decreasing the odometer", async () => {

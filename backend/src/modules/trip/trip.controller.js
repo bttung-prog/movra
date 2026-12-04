@@ -33,6 +33,10 @@ const getAll = async (req, res, next) => {
       filter.type = req.query.type;
     }
 
+    if (req.query.warehouseId) {
+      filter.warehouseId = req.query.warehouseId;
+    }
+
     if (req.query.vehicleId) {
       filter.vehicleId = req.query.vehicleId;
     }
@@ -116,14 +120,25 @@ const restoreById = async (req, res, next) => {
   }
 };
 
+const assignFleet = async (req, res, next) => {
+  try {
+    const result = await tripAssignmentService.assignFleet(
+      req.params.tripId,
+      req.body,
+      req.user,
+    );
+
+    return ApiResponse.success(res, result, TRIP_MESSAGES.ASSIGN_FLEET_SUCCESS);
+  } catch (error) {
+    next(error);
+  }
+};
+
 const reassign = async (req, res, next) => {
   try {
     const result = await tripAssignmentService.reassign(
       req.params.tripId,
-      {
-        ...req.body,
-        changedBy: req.user.userId,
-      },
+      req.body,
       req.user,
     );
 
@@ -325,6 +340,7 @@ export default {
   deleteById,
   restoreById,
 
+  assignFleet,
   reassign,
   getAssignmentsByTripId,
 

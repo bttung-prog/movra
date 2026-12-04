@@ -179,7 +179,6 @@ beforeEach(() => {
   mocks.updateOdometer.mockResolvedValue({ ...vehicle, currentOdometer: 1200 });
   mocks.getDriverByUserId.mockResolvedValue({
     _id: "driver-1",
-    currentVehicleId: vehicleId,
   });
   mocks.tripFindActiveByVehicleId.mockResolvedValue([]);
   mocks.dispatcherGetActiveByWarehouseId.mockResolvedValue([
@@ -283,22 +282,16 @@ describe("maintenanceLogService log access and cost queries", () => {
     await expect(maintenanceLogService.getById(logId)).resolves.toBe(log);
   });
 
-  it("filters logs to a driver's assigned vehicle and calculates cost", async () => {
-    const driver = { role: ROLES.DRIVER, userId: "driver-user" };
+  it("paginates logs using the provided filter and calculates total cost across the shared fleet", async () => {
+    const fleetManager = { role: ROLES.FLEET_MANAGER, userId: "fm-user-1" };
+    const filter = { status: MAINTENANCE_STATUSES.COMPLETED };
     const result = await maintenanceLogService.getAll({
-      filter: { status: MAINTENANCE_STATUSES.COMPLETED },
+      filter,
       page: 2,
       limit: 5,
-      user: driver,
+      user: fleetManager,
     });
 
-    const filter = {
-      $and: [
-        { status: MAINTENANCE_STATUSES.COMPLETED },
-        { vehicleId: { $in: [vehicleId] } },
-      ],
-    };
-    expect(mocks.getDriverByUserId).toHaveBeenCalledWith("driver-user");
     expect(mocks.findLogs).toHaveBeenCalledWith({
       filter,
       skip: 5,
@@ -315,13 +308,13 @@ describe("maintenanceLogService log access and cost queries", () => {
       maintenanceLogService.getTotalCost({
         startDate: "2026-01-01",
         endDate: "2026-01-31",
-        user: { role: ROLES.DISPATCHER, warehouseId },
+        user: fleetManager,
       }),
     ).resolves.toEqual({ totalCost: 1500 });
     expect(mocks.totalCost).toHaveBeenCalledWith(
       new Date("2026-01-01"),
       new Date("2026-01-31"),
-      [vehicleId],
+      null,
     );
   });
 });
@@ -339,31 +332,12 @@ describe("maintenanceLogService.createEvent", () => {
     expect(mocks.createLog).not.toHaveBeenCalled();
   });
 
-  it("reports missing driver profiles and vehicle assignment mismatches", async () => {
-    mocks.getDriverByUserId.mockRejectedValueOnce(
-      new ApiError(404, DRIVER_MESSAGES.NOT_FOUND),
-    );
-    await expect(
-      maintenanceLogService.getById(logId, {
-        role: ROLES.DRIVER,
-        userId: "driver-user",
-      }),
-    ).rejects.toMatchObject({
-      statusCode: 404,
-      message: DRIVER_MESSAGES.NOT_FOUND,
-    });
+  it("returns 404 when a maintenance log does not exist", async () => {
+    mocks.findLogById.mockResolvedValueOnce(null);
 
-    mocks.getDriverByUserId.mockResolvedValueOnce({
-      currentVehicleId: "another-vehicle",
-    });
-    await expect(
-      maintenanceLogService.getById(logId, {
-        role: ROLES.DRIVER,
-        userId: "driver-user",
-      }),
-    ).rejects.toMatchObject({
-      statusCode: 403,
-      message: MAINTENANCE_MESSAGES.UPDATE_LOG_OWN_VEHICLE_ONLY,
+    await expect(maintenanceLogService.getById(logId)).rejects.toMatchObject({
+      statusCode: 404,
+      message: MAINTENANCE_MESSAGES.LOG_NOT_FOUND,
     });
   });
 

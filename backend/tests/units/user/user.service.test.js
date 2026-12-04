@@ -18,13 +18,16 @@ const mocks = vi.hoisted(() => ({
   staffCreate: vi.fn(),
   dispatcherCreate: vi.fn(),
   accountantCreate: vi.fn(),
+  fleetManagerCreate: vi.fn(),
   getCustomerByUserId: vi.fn(),
   getDriverByUserId: vi.fn(),
   getStaffByUserId: vi.fn(),
   getDispatcherByUserId: vi.fn(),
   getAccountantByUserId: vi.fn(),
+  getFleetManagerByUserId: vi.fn(),
   updateDispatcherStatus: vi.fn(),
   updateAccountantStatus: vi.fn(),
+  updateFleetManagerStatus: vi.fn(),
 }));
 
 vi.mock("mongoose", async (importOriginal) => {
@@ -84,6 +87,14 @@ vi.mock("../../../src/modules/accountant/accountant.service.js", () => ({
     create: mocks.accountantCreate,
     getByUserId: mocks.getAccountantByUserId,
     updateStatus: mocks.updateAccountantStatus,
+  },
+}));
+
+vi.mock("../../../src/modules/fleetManager/fleetManager.service.js", () => ({
+  default: {
+    create: mocks.fleetManagerCreate,
+    getByUserId: mocks.getFleetManagerByUserId,
+    updateStatus: mocks.updateFleetManagerStatus,
   },
 }));
 
@@ -394,5 +405,46 @@ describe("userService.updateById and updateRole preconditions", () => {
       statusCode: 400,
       message: USER_MESSAGES.DISPATCHER_USER_NOT_ACTIVE,
     });
+  });
+
+  it("creates a fleet manager profile when creating a user with fleet_manager role", async () => {
+    const fleetManagerUser = {
+      ...user,
+      role: ROLES.FLEET_MANAGER,
+    };
+    mocks.create.mockResolvedValue(fleetManagerUser);
+
+    await userService.createWithHashedPassword({
+      email: "fleet@example.com",
+      passwordHash: "hashed-password",
+      phone: "0123456789",
+      fullName: "Fleet Manager",
+      role: ROLES.FLEET_MANAGER,
+    });
+
+    expect(mocks.fleetManagerCreate).toHaveBeenCalledWith(
+      { userId: fleetManagerUser._id },
+      transaction,
+    );
+    expect(transaction.commitTransaction).toHaveBeenCalled();
+  });
+
+  it("synchronizes fleet manager profile status with the user account", async () => {
+    mocks.findById.mockResolvedValueOnce({
+      ...user,
+      role: ROLES.FLEET_MANAGER,
+    });
+    mocks.getFleetManagerByUserId.mockResolvedValueOnce({
+      _id: "fleet-manager-1",
+    });
+
+    await userService.updateStatus(userId, USER_STATUSES.LOCKED);
+
+    expect(mocks.updateFleetManagerStatus).toHaveBeenCalledWith(
+      "fleet-manager-1",
+      "inactive",
+      transaction,
+    );
+    expect(transaction.commitTransaction).toHaveBeenCalled();
   });
 });

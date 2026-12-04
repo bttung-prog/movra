@@ -3,8 +3,6 @@ import { describe, expect, it } from "vitest";
 import tripValidator from "../../../src/modules/trip/trip.validator.js";
 
 const validTripPayload = {
-  vehicleId: "507f1f77bcf86cd799439011",
-  driverId: "507f1f77bcf86cd799439012",
   routeId: "507f1f77bcf86cd799439013",
   plannedStart: "2030-04-01T08:00:00.000Z",
   plannedEnd: "2030-04-01T12:00:00.000Z",
@@ -43,7 +41,8 @@ describe("tripValidator.createTripSchema", () => {
   });
 
   it.each([
-    ["invalid vehicle ID", { vehicleId: "vehicle-1" }],
+    ["direct vehicleId on create", { vehicleId: "507f1f77bcf86cd799439011" }],
+    ["direct driverId on create", { driverId: "507f1f77bcf86cd799439012" }],
     [
       "missing route ID for transfer trip",
       { type: "transfer", routeId: undefined },

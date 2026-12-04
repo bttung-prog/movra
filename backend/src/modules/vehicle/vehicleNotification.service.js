@@ -45,6 +45,7 @@ const notifyVehicleDocumentExpiry = async ({
   expiryDate,
   phase,
   daysRemaining = 0,
+  recipientUserIds = [],
   adminUserIds = [],
 }) => {
   if (!vehicle || vehicle.status === "retired") return 0;
@@ -53,7 +54,10 @@ const notifyVehicleDocumentExpiry = async ({
   const template = VEHICLE_NOTIFICATION_TEMPLATES[event];
   if (!template) return 0;
 
-  const userIds = getRecipientUserIds(adminUserIds);
+  const userIds = getRecipientUserIds([
+    ...(recipientUserIds || []),
+    ...(adminUserIds || []),
+  ]);
   if (userIds.length === 0) return 0;
 
   const notifications = userIds.map((userId) => {
@@ -77,7 +81,6 @@ const notifyVehicleDocumentExpiry = async ({
         vehicleId: normalizeId(vehicle._id || vehicle),
         plateNumber: vehicle.plateNumber || "",
         vehicleType: vehicle.vehicleTypeId?.name || vehicle.vehicleType || "",
-        warehouseId: normalizeId(vehicle.warehouseId),
         documentType,
         expiryDate: expiryDate || null,
         daysRemaining: Number(daysRemaining || 0),

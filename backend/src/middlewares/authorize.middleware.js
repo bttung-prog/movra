@@ -7,6 +7,7 @@ import { ApiError } from "../utils/ApiError.js";
 import User from "../modules/user/user.js";
 import Dispatcher from "../modules/dispatcher/dispatcher.js";
 import Accountant from "../modules/accountant/accountant.js";
+import FleetManager from "../modules/fleetManager/fleetManager.js";
 import Driver from "../modules/driver/driver.js";
 import Warehouse from "../modules/warehouse/warehouse.js";
 import WarehouseStaff from "../modules/staff/staff.js";
@@ -103,6 +104,18 @@ const authorizeMiddleware = (...allowedRoles) => {
         }
 
         req.user.accountantId = accountant._id;
+      }
+
+      if (userRole === ROLES.FLEET_MANAGER) {
+        const fleetManager = await FleetManager.findOne({ userId })
+          .select("_id status")
+          .lean();
+
+        if (!fleetManager || fleetManager.status !== "active") {
+          throw new ApiError(403, COMMON_MESSAGES.FORBIDDEN);
+        }
+
+        req.user.fleetManagerId = fleetManager._id;
       }
 
       return next();

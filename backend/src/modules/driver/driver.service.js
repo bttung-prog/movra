@@ -1,20 +1,13 @@
 import mongoose from "mongoose";
 
-import {
-  DRIVER_MESSAGES,
-  USER_MESSAGES,
-  WAREHOUSE_MESSAGES,
-} from "../../constants/messages.js";
+import { DRIVER_MESSAGES, USER_MESSAGES } from "../../constants/messages.js";
 import { USER_STATUSES } from "../../constants/userStatuses.js";
 import { ROLES } from "../../constants/roles.js";
 
 import { ApiError } from "../../utils/ApiError.js";
-import { checkWarehouseAccess } from "../../utils/checkWarehouseAccess.js";
 import { generateCode } from "../../utils/generateCode.js";
 
 import userService from "../user/user.service.js";
-import warehouseService from "../warehouse/warehouse.service.js";
-import vehicleService from "../vehicle/vehicle.service.js";
 import tripService from "../trip/trip.service.js";
 
 import driverRepository from "./driver.repository.js";
@@ -29,7 +22,6 @@ const ensureLicenseIsValid = (licenseExpiryDate) => {
 const create = async (
   {
     userId,
-    warehouseId,
     idCardNumber,
     dateOfBirth,
     gender,
@@ -44,7 +36,6 @@ const create = async (
   if (user.role !== ROLES.DRIVER) {
     throw new ApiError(400, USER_MESSAGES.DRIVER_ROLE_INVALID);
   }
-  await warehouseService.getById(warehouseId, true, true);
 
   const conflictDriver = await driverRepository.checkIdentityConflict(
     {
@@ -92,7 +83,6 @@ const create = async (
     {
       userId,
       driverCode,
-      warehouseId,
       idCardNumber,
       dateOfBirth,
       gender,
@@ -105,22 +95,14 @@ const create = async (
   );
 };
 
-const getAll = async ({ filter = {}, page = 1, limit = 10, user = null }) => {
-  let queryFilter = filter;
-  if (user?.role === ROLES.DISPATCHER) {
-    if (!user.warehouseId) {
-      throw new ApiError(403, WAREHOUSE_MESSAGES.DISPATCHER_NOT_ASSIGNED);
-    }
-    queryFilter = { ...filter, warehouseId: user.warehouseId };
-  }
-
+const getAll = async ({ filter = {}, page = 1, limit = 10 }) => {
   const parsedPage = Math.max(1, parseInt(page, 10) || 1);
   const parsedLimit = Math.max(1, parseInt(limit, 10) || 10);
   const skip = (parsedPage - 1) * parsedLimit;
 
   const [drivers, totalDrivers] = await Promise.all([
-    driverRepository.findAll({ filter: queryFilter, skip, limit: parsedLimit }),
-    driverRepository.countAll(queryFilter),
+    driverRepository.findAll({ filter, skip, limit: parsedLimit }),
+    driverRepository.countAll(filter),
   ]);
 
   return {
@@ -134,32 +116,14 @@ const getAll = async ({ filter = {}, page = 1, limit = 10, user = null }) => {
   };
 };
 
-const getById = async (driverId, user = null, session = null) => {
+const getById = async (driverId, session = null) => {
   const driver = await driverRepository.findById(driverId, session);
 
   if (!driver) {
     throw new ApiError(404, DRIVER_MESSAGES.NOT_FOUND);
   }
 
-  checkWarehouseAccess(driver.warehouseId, user);
-
   return driver;
-};
-
-const getVehicleIdsByWarehouseId = (warehouseId) => {
-  return driverRepository.findVehicleIdsByWarehouseId(warehouseId);
-};
-
-const getIdsByWarehouseId = (warehouseId) => {
-  return driverRepository.findIdsByWarehouseId(warehouseId);
-};
-
-const countActiveByWarehouseId = (warehouseId) => {
-  return driverRepository.countActiveByWarehouseId(warehouseId);
-};
-
-const getByCurrentVehicleId = (vehicleId) => {
-  return driverRepository.findByCurrentVehicleId(vehicleId);
 };
 
 const ensureNoActiveTrips = async (
@@ -172,83 +136,17 @@ const ensureNoActiveTrips = async (
 };
 
 const updateById = async (driverId, updateData, externalSession = null) => {
-  const existingDriver = await getById(driverId, null, externalSession);
-  const existingVehicleId =
-    existingDriver.currentVehicleId?._id?.toString() ||
-    existingDriver.currentVehicleId?.toString() ||
-    null;
-  const requestedVehicleId = updateData.currentVehicleId?.toString() || null;
+  const existingDriver = await getById(driverId, externalSession);
   const isDeactivating =
     updateData.status !== undefined &&
     updateData.status !== "active" &&
     existingDriver.status === "active";
-  const isChangingVehicle =
-    updateData.currentVehicleId !== undefined &&
-    requestedVehicleId !== existingVehicleId;
 
-  if (isDeactivating || isChangingVehicle) {
+  if (isDeactivating) {
     await ensureNoActiveTrips(
       driverId,
-      isChangingVehicle
-        ? DRIVER_MESSAGES.CANNOT_CHANGE_VEHICLE_ACTIVE_TRIPS
-        : DRIVER_MESSAGES.CANNOT_DEACTIVATE_ACTIVE_TRIPS,
+      DRIVER_MESSAGES.CANNOT_DEACTIVATE_ACTIVE_TRIPS,
     );
-  }
-
-  if (updateData.warehouseId) {
-    await warehouseService.getById(updateData.warehouseId, true, true);
-    const existingWarehouseId =
-      existingDriver.warehouseId?._id || existingDriver.warehouseId;
-    if (
-      existingWarehouseId?.toString() !== updateData.warehouseId.toString() &&
-      (await tripService.countActiveByDriverId(driverId)) > 0
-    ) {
-      throw new ApiError(400, WAREHOUSE_MESSAGES.ACCESS_DENIED);
-    }
-    if (
-      existingWarehouseId?.toString() !== updateData.warehouseId.toString() &&
-      existingDriver.currentVehicleId
-    ) {
-      throw new ApiError(400, WAREHOUSE_MESSAGES.ACCESS_DENIED);
-    }
-  }
-
-  if (updateData.currentVehicleId) {
-    const vehicle = await vehicleService.getById(updateData.currentVehicleId);
-    const driverWarehouseId =
-      updateData.warehouseId ||
-      existingDriver.warehouseId?._id ||
-      existingDriver.warehouseId;
-    const vehicleWarehouseId = vehicle.warehouseId?._id || vehicle.warehouseId;
-    if (
-      vehicleWarehouseId &&
-      vehicleWarehouseId.toString() !== driverWarehouseId?.toString()
-    ) {
-      throw new ApiError(400, WAREHOUSE_MESSAGES.ACCESS_DENIED);
-    }
-    if (vehicle.status === "maintenance" || vehicle.status === "retired") {
-      throw new ApiError(
-        400,
-        `Xe mang biển số ${vehicle.plateNumber} đang ở trạng thái '${vehicle.status}', không thể bàn giao cho tài xế`,
-      );
-    }
-    await vehicleService.assignToWarehouse(
-      updateData.currentVehicleId,
-      driverWarehouseId,
-    );
-  }
-
-  if (updateData.warehouseId && existingDriver.currentVehicleId) {
-    const vehicleId =
-      existingDriver.currentVehicleId?._id || existingDriver.currentVehicleId;
-    const vehicle = await vehicleService.getById(vehicleId);
-    const vehicleWarehouseId = vehicle.warehouseId?._id || vehicle.warehouseId;
-    if (
-      vehicleWarehouseId &&
-      vehicleWarehouseId.toString() !== updateData.warehouseId.toString()
-    ) {
-      throw new ApiError(400, WAREHOUSE_MESSAGES.ACCESS_DENIED);
-    }
   }
 
   if (updateData.status === undefined) {
@@ -335,16 +233,18 @@ const getByUserId = async (userId, session = null) => {
   return driver;
 };
 
-const getByCode = async (driverCode, user = null) => {
+const getByCode = async (driverCode) => {
   const driver = await driverRepository.findByCode(driverCode);
 
   if (!driver) {
     throw new ApiError(404, DRIVER_MESSAGES.NOT_FOUND);
   }
 
-  checkWarehouseAccess(driver.warehouseId, user);
-
   return driver;
+};
+
+const updateStatus = async (driverId, status, externalSession = null) => {
+  return updateById(driverId, { status }, externalSession);
 };
 
 const renewLicense = async (driverId, newExpiryDate) => {
@@ -353,18 +253,24 @@ const renewLicense = async (driverId, newExpiryDate) => {
   return driverRepository.renewLicense(driverId, new Date(newExpiryDate));
 };
 
+const lockForTripSchedule = async (driverId, session = null) => {
+  const result = await driverRepository.incrementTripScheduleVersion(
+    driverId,
+    session,
+  );
+  return result?.matchedCount === 1;
+};
+
 export default {
   create,
   getAll,
   getById,
-  getVehicleIdsByWarehouseId,
-  getIdsByWarehouseId,
-  countActiveByWarehouseId,
-  getByCurrentVehicleId,
   ensureLicenseIsValid,
   getByUserId,
   updateById,
+  updateStatus,
   deleteById,
   getByCode,
   renewLicense,
+  lockForTripSchedule,
 };

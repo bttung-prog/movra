@@ -9,7 +9,6 @@ import { calculateHaversineDistanceKm } from "../../utils/distance.util.js";
 
 import inventoryService from "../inventory/inventory.service.js";
 import dispatcherService from "../dispatcher/dispatcher.service.js";
-import driverService from "../driver/driver.service.js";
 import staffService from "../staff/staff.service.js";
 
 import warehouseRepository from "./warehouse.repository.js";
@@ -33,19 +32,16 @@ const validateWarehouse = (
 };
 
 const ensureNoActivePersonnel = async (warehouseId) => {
-  const [activeDispatchersCount, activeDriversCount, activeStaffCount] =
-    await Promise.all([
-      dispatcherService.countActiveByWarehouseId(warehouseId),
-      driverService.countActiveByWarehouseId(warehouseId),
-      staffService.countActiveByWarehouseId(warehouseId),
-    ]);
+  const [activeDispatchersCount, activeStaffCount] = await Promise.all([
+    dispatcherService.countActiveByWarehouseId(warehouseId),
+    staffService.countActiveByWarehouseId(warehouseId),
+  ]);
 
-  if (activeDispatchersCount + activeDriversCount + activeStaffCount > 0) {
+  if (activeDispatchersCount + activeStaffCount > 0) {
     throw new ApiError(
       400,
       WAREHOUSE_MESSAGES.CANNOT_DEACTIVATE_HAS_ACTIVE_PERSONNEL(
         activeDispatchersCount,
-        activeDriversCount,
         activeStaffCount,
       ),
     );

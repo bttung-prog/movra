@@ -90,7 +90,6 @@ beforeEach(() => {
   mocks.getVehicleIdsByWarehouseId.mockResolvedValue([vehicleId]);
   mocks.getDriverByUserId.mockResolvedValue({
     _id: "driver-1",
-    currentVehicleId: vehicleId,
   });
 });
 
@@ -133,21 +132,15 @@ describe("maintenanceScheduleService.create", () => {
 });
 
 describe("maintenanceScheduleService schedule queries and updates", () => {
-  it("paginates schedules and scopes dispatcher queries to warehouse vehicles", async () => {
+  it("paginates schedules across the shared fleet for fleet managers", async () => {
     const result = await maintenanceScheduleService.getAll({
       filter: { isActive: true },
       page: 2,
       limit: 5,
-      user: { role: ROLES.DISPATCHER, warehouseId },
+      user: { role: ROLES.FLEET_MANAGER, userId: "fm-user-1" },
     });
 
-    const filter = {
-      $and: [
-        { deletedAt: null, isActive: true },
-        { vehicleId: { $in: [vehicleId] } },
-      ],
-    };
-    expect(mocks.getVehicleIdsByWarehouseId).toHaveBeenCalledWith(warehouseId);
+    const filter = { deletedAt: null, isActive: true };
     expect(mocks.findSchedules).toHaveBeenCalledWith({
       filter,
       skip: 5,
@@ -196,20 +189,25 @@ describe("maintenanceScheduleService schedule queries and updates", () => {
   });
 });
 
-describe("maintenanceScheduleService.getById access", () => {
-  it("reports missing driver profiles", async () => {
-    mocks.getDriverByUserId.mockRejectedValueOnce(
-      new ApiError(404, DRIVER_MESSAGES.NOT_FOUND),
-    );
+describe("maintenanceScheduleService.getById and getUpcomingMaintenances", () => {
+  it("returns 404 when a schedule does not exist", async () => {
+    mocks.findScheduleById.mockResolvedValueOnce(null);
 
     await expect(
-      maintenanceScheduleService.getById(scheduleId, true, {
-        role: ROLES.DRIVER,
-        userId: "driver-user",
-      }),
+      maintenanceScheduleService.getById(scheduleId),
     ).rejects.toMatchObject({
       statusCode: 404,
-      message: DRIVER_MESSAGES.NOT_FOUND,
+      message: MAINTENANCE_MESSAGES.NOT_FOUND,
     });
+  });
+
+  it("queries upcoming schedules across the shared fleet", async () => {
+    const result = await maintenanceScheduleService.getUpcomingMaintenances({
+      daysAhead: 14,
+      user: { role: ROLES.FLEET_MANAGER, userId: "fm-user-1" },
+    });
+
+    expect(result).toEqual([schedule]);
+    expect(mocks.findUpcoming).toHaveBeenCalledWith(expect.any(Date), null);
   });
 });

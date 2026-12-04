@@ -51,7 +51,13 @@ orderRouter.get(
 
 orderRouter.get(
   "/trip/:tripId",
-  authorize(ROLES.ADMIN, ROLES.DISPATCHER, ROLES.ACCOUNTANT, ROLES.DRIVER),
+  authorize(
+    ROLES.ADMIN,
+    ROLES.DISPATCHER,
+    ROLES.FLEET_MANAGER,
+    ROLES.ACCOUNTANT,
+    ROLES.DRIVER,
+  ),
   validate(orderValidator.paramTripIdSchema, "params"),
   validate(orderValidator.queryOrderSchema, "query"),
   orderController.getByTripId,

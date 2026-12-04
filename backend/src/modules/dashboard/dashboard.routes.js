@@ -10,16 +10,23 @@ import dashboardValidator from "./dashboard.validator.js";
 
 const dashboardRouter = express.Router();
 
-dashboardRouter.use(authorize(ROLES.ADMIN, ROLES.ACCOUNTANT));
-
-dashboardRouter.get("/overview", dashboardController.getOverview);
+dashboardRouter.get(
+  "/overview",
+  authorize(ROLES.ADMIN, ROLES.ACCOUNTANT),
+  dashboardController.getOverview,
+);
 
 dashboardRouter.get(
   "/driver-performance",
+  authorize(ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.FLEET_MANAGER),
   validate(dashboardValidator.driverPerformanceQuerySchema, "query"),
   dashboardController.getDriverPerformance,
 );
 
-dashboardRouter.get("/fleet-status", dashboardController.getFleetStatus);
+dashboardRouter.get(
+  "/fleet-status",
+  authorize(ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.FLEET_MANAGER),
+  dashboardController.getFleetStatus,
+);
 
 export default dashboardRouter;

@@ -5,7 +5,6 @@ import adminValidator from "../../../src/modules/admin/admin.validator.js";
 const userId = "507f1f77bcf86cd799439011";
 
 const validDriverData = {
-  warehouseId: userId,
   idCardNumber: "123456789",
   dateOfBirth: "1990-01-01",
   gender: "other",

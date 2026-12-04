@@ -24,10 +24,6 @@ const createUserSchema = Joi.object({
     .valid(...Object.values(ROLES))
     .required(),
   driverData: Joi.object({
-    warehouseId: Joi.string().pattern(objectIdPattern).required().messages({
-      "string.pattern.base": "Warehouse ID must be a valid MongoDB ObjectId",
-      "any.required": "Warehouse ID is required",
-    }),
     idCardNumber: Joi.string().required(),
     dateOfBirth: Joi.date().required(),
     gender: Joi.string().valid("male", "female", "other").required(),
@@ -103,10 +99,6 @@ const changeRoleUserSchema = Joi.object({
     .valid(...Object.values(ROLES))
     .required(),
   driverData: Joi.object({
-    warehouseId: Joi.string().pattern(objectIdPattern).required().messages({
-      "string.pattern.base": "Warehouse ID must be a valid MongoDB ObjectId",
-      "any.required": "Warehouse ID is required",
-    }),
     idCardNumber: Joi.string().required(),
     dateOfBirth: Joi.date().required(),
     gender: Joi.string().valid("male", "female", "other").required(),

@@ -1,10 +1,10 @@
 import mongoose from "mongoose";
 
+import { ROLES } from "../../constants/roles.js";
 import { TRIP_TYPES } from "../../constants/tripTypes.js";
 import { TRIP_STATUSES } from "../../constants/tripStatuses.js";
-import { VEHICLE_STATUSES } from "../../constants/vehicleStatuses.js";
 import { USER_STATUSES } from "../../constants/userStatuses.js";
-import { TRIP_MESSAGES } from "../../constants/messages.js";
+import { TRIP_MESSAGES, WAREHOUSE_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import { generateCode } from "../../utils/generateCode.js";
@@ -36,13 +36,24 @@ const validateTrip = (trip, requireNotDeleted = true) => {
 };
 
 const lockTripScheduleResources = async ({ vehicleId, driverId }, session) => {
-  const locked = await tripRepository.lockScheduleResources(
-    { vehicleId, driverId },
-    session,
-  );
+  if (vehicleId) {
+    const lockedVehicle = await vehicleService.lockForTripSchedule(
+      vehicleId,
+      session,
+    );
+    if (!lockedVehicle) {
+      throw new ApiError(409, TRIP_MESSAGES.SCHEDULE_RESOURCE_UNAVAILABLE);
+    }
+  }
 
-  if (!locked) {
-    throw new ApiError(409, TRIP_MESSAGES.SCHEDULE_RESOURCE_UNAVAILABLE);
+  if (driverId) {
+    const lockedDriver = await driverService.lockForTripSchedule(
+      driverId,
+      session,
+    );
+    if (!lockedDriver) {
+      throw new ApiError(409, TRIP_MESSAGES.SCHEDULE_RESOURCE_UNAVAILABLE);
+    }
   }
 };
 
@@ -54,6 +65,8 @@ const checkTripOverlap = async ({
   excludeTripId = null,
   session = null,
 }) => {
+  if (!vehicleId && !driverId) return;
+
   const conflictingTrip = await tripRepository.findOverlappingTrip({
     vehicleId,
     driverId,
@@ -91,8 +104,7 @@ const checkTripOverlap = async ({
 // ==========================================
 
 const create = async ({
-  vehicleId,
-  driverId,
+  warehouseId: inputWarehouseId = null,
   routeId = null,
   type = TRIP_TYPES.DELIVERY,
   plannedStart,
@@ -106,40 +118,31 @@ const create = async ({
   const startDate = new Date(plannedStart);
   const endDate = new Date(plannedEnd);
 
-  const [vehicle, driver, route] = await Promise.all([
-    vehicleService.getById(vehicleId, user),
-    driverService.getById(driverId),
-    routeId ? routeService.getById(routeId) : Promise.resolve(null),
-  ]);
+  const route = await routeService.getById(routeId);
 
-  if (driver.status !== USER_STATUSES.ACTIVE) {
-    throw new ApiError(400, TRIP_MESSAGES.DRIVER_NOT_ACTIVE);
+  let warehouseId = null;
+  if (user?.role === ROLES.DISPATCHER) {
+    if (!user.warehouseId) {
+      throw new ApiError(403, WAREHOUSE_MESSAGES.DISPATCHER_NOT_ASSIGNED);
+    }
+    if (inputWarehouseId) {
+      checkWarehouseAccess(inputWarehouseId, user);
+    }
+    warehouseId = user.warehouseId;
+  } else {
+    warehouseId =
+      inputWarehouseId ||
+      route?.responsibleWarehouseId?._id ||
+      route?.responsibleWarehouseId ||
+      null;
   }
-  driverService.ensureLicenseIsValid(driver.licenseExpiryDate);
 
-  checkWarehouseAccess(driver.warehouseId, user);
+  if (!warehouseId) {
+    throw new ApiError(400, TRIP_MESSAGES.WAREHOUSE_REQUIRED);
+  }
 
-  const warehouseId = driver.warehouseId?._id || driver.warehouseId;
   tripAccess.assertRouteActive(route);
   tripAccess.validateRouteForTrip(route, { warehouseId, tripType: type });
-
-  const vehicleWarehouseId = vehicle.warehouseId?._id || vehicle.warehouseId;
-  if (
-    vehicleWarehouseId &&
-    vehicleWarehouseId.toString() !== warehouseId?.toString()
-  ) {
-    throw new ApiError(400, TRIP_MESSAGES.VEHICLE_WAREHOUSE_MISMATCH);
-  }
-
-  if (
-    vehicle.status === VEHICLE_STATUSES.MAINTENANCE ||
-    vehicle.status === VEHICLE_STATUSES.RETIRED
-  ) {
-    throw new ApiError(
-      400,
-      TRIP_MESSAGES.VEHICLE_STATUS_INVALID(vehicle.status),
-    );
-  }
 
   let tripCode;
   let isUnique = false;
@@ -165,27 +168,17 @@ const create = async ({
 
   try {
     const trip = await session.withTransaction(async () => {
-      await lockTripScheduleResources({ vehicleId, driverId }, session);
-      await checkTripOverlap({
-        vehicleId,
-        driverId,
-        plannedStart: startDate,
-        plannedEnd: endDate,
-        session,
-      });
-      await vehicleService.assignToWarehouse(vehicleId, warehouseId, session);
-
       const trip = await tripRepository.create(
         {
           tripCode,
-          vehicleId,
-          driverId,
+          vehicleId: null,
+          driverId: null,
           routeId,
           warehouseId,
           type,
           plannedStart: startDate,
           plannedEnd: endDate,
-          status: TRIP_STATUSES.PLANNED,
+          status: TRIP_STATUSES.PENDING_ASSIGNMENT,
           totalOrder: 0,
         },
         session,
@@ -207,11 +200,9 @@ const create = async ({
       return trip;
     });
 
-    await tripNotificationService.notifyTripAssigned({
+    await tripNotificationService.notifyTripFleetRequested({
       trip,
-      driver,
       actor: user,
-      orderCount: 0,
     });
 
     return trip;
@@ -317,15 +308,7 @@ const findActiveByVehicleId = (vehicleId, session = null) => {
 };
 
 const getIdsByWarehouseId = async (warehouseId) => {
-  const [driverIds, vehicleIds] = await Promise.all([
-    driverService.getIdsByWarehouseId(warehouseId),
-    vehicleService.getIdsByWarehouseId(warehouseId),
-  ]);
-  return tripRepository.findIdsByWarehouseId(
-    warehouseId,
-    driverIds,
-    vehicleIds,
-  );
+  return tripRepository.findIdsByWarehouseId(warehouseId);
 };
 
 const syncTotalOrder = async (tripId, session = null) => {
@@ -489,9 +472,7 @@ const updateById = async (tripId, updateData, user = null) => {
   if (routeChanged || updateData.type !== undefined) {
     const route = await routeService.getById(effectiveRouteId);
     const operationalWarehouseId =
-      existingTrip.warehouseId ||
-      existingTrip.driverId?.warehouseId?._id ||
-      existingTrip.driverId?.warehouseId;
+      existingTrip.warehouseId?._id || existingTrip.warehouseId;
 
     tripAccess.assertRouteActive(route);
     tripAccess.validateRouteForTrip(route, {
@@ -535,7 +516,7 @@ const updateById = async (tripId, updateData, user = null) => {
         throw new ApiError(400, TRIP_MESSAGES.START_BEFORE_END);
       }
 
-      if (scheduleChanged) {
+      if (scheduleChanged && (vehicleId || driverId)) {
         await lockTripScheduleResources({ vehicleId, driverId }, session);
         await checkTripOverlap({
           vehicleId,
@@ -629,13 +610,14 @@ const restoreById = async (tripId, user = null) => {
     throw new ApiError(400, TRIP_MESSAGES.NOT_DELETED);
   }
 
-  const driver = await driverService.getById(
-    trip.driverId?._id || trip.driverId,
-  );
-  if (driver.status !== USER_STATUSES.ACTIVE) {
-    throw new ApiError(400, TRIP_MESSAGES.DRIVER_NOT_ACTIVE);
+  const existingDriverId = trip.driverId?._id || trip.driverId || null;
+  if (existingDriverId) {
+    const driver = await driverService.getById(existingDriverId);
+    if (driver.status !== USER_STATUSES.ACTIVE) {
+      throw new ApiError(400, TRIP_MESSAGES.DRIVER_NOT_ACTIVE);
+    }
+    driverService.ensureLicenseIsValid(driver.licenseExpiryDate);
   }
-  driverService.ensureLicenseIsValid(driver.licenseExpiryDate);
 
   const session = await mongoose.startSession();
 
@@ -650,20 +632,24 @@ const restoreById = async (tripId, user = null) => {
       }
 
       const currentVehicleId =
-        currentTrip.vehicleId?._id || currentTrip.vehicleId;
-      const currentDriverId = currentTrip.driverId?._id || currentTrip.driverId;
-      await lockTripScheduleResources(
-        { vehicleId: currentVehicleId, driverId: currentDriverId },
-        session,
-      );
-      await checkTripOverlap({
-        vehicleId: currentVehicleId,
-        driverId: currentDriverId,
-        plannedStart: currentTrip.plannedStart,
-        plannedEnd: currentTrip.plannedEnd,
-        excludeTripId: tripId,
-        session,
-      });
+        currentTrip.vehicleId?._id || currentTrip.vehicleId || null;
+      const currentDriverId =
+        currentTrip.driverId?._id || currentTrip.driverId || null;
+
+      if (currentVehicleId || currentDriverId) {
+        await lockTripScheduleResources(
+          { vehicleId: currentVehicleId, driverId: currentDriverId },
+          session,
+        );
+        await checkTripOverlap({
+          vehicleId: currentVehicleId,
+          driverId: currentDriverId,
+          plannedStart: currentTrip.plannedStart,
+          plannedEnd: currentTrip.plannedEnd,
+          excludeTripId: tripId,
+          session,
+        });
+      }
 
       const restoredTrip = validateTrip(
         await tripRepository.restoreById(tripId, session),

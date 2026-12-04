@@ -6,13 +6,13 @@ import { USER_STATUSES } from "../../constants/userStatuses.js";
 import { TRIP_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";
-import { checkWarehouseAccess } from "../../utils/checkWarehouseAccess.js";
 import { getActorUserId } from "../../utils/actor.util.js";
 
 import driverService from "../driver/driver.service.js";
 import vehicleService from "../vehicle/vehicle.service.js";
 import userService from "../user/user.service.js";
-import routeService from "../route/route.service.js";
+import orderAssignmentService from "../order/orderAssignment.service.js";
+import orderNotificationService from "../order/orderNotification.service.js";
 
 import tripRepository from "./trip.repository.js";
 import tripAssignmentRepository from "./tripAssignment.repository.js";
@@ -39,13 +39,24 @@ const ensureTripAccess = async (
 };
 
 const lockTripScheduleResources = async ({ vehicleId, driverId }, session) => {
-  const locked = await tripRepository.lockScheduleResources(
-    { vehicleId, driverId },
-    session,
-  );
+  if (vehicleId) {
+    const lockedVehicle = await vehicleService.lockForTripSchedule(
+      vehicleId,
+      session,
+    );
+    if (!lockedVehicle) {
+      throw new ApiError(409, TRIP_MESSAGES.SCHEDULE_RESOURCE_UNAVAILABLE);
+    }
+  }
 
-  if (!locked) {
-    throw new ApiError(409, TRIP_MESSAGES.SCHEDULE_RESOURCE_UNAVAILABLE);
+  if (driverId) {
+    const lockedDriver = await driverService.lockForTripSchedule(
+      driverId,
+      session,
+    );
+    if (!lockedDriver) {
+      throw new ApiError(409, TRIP_MESSAGES.SCHEDULE_RESOURCE_UNAVAILABLE);
+    }
   }
 };
 
@@ -89,12 +100,167 @@ const checkTripOverlap = async ({
   }
 };
 
+const assignFleet = async (
+  tripId,
+  { driverId, vehicleId, reason = "Điều động tài xế và phương tiện" },
+  user = null,
+) => {
+  if (!driverId || !vehicleId) {
+    throw new ApiError(400, TRIP_MESSAGES.FLEET_BOTH_REQUIRED);
+  }
+
+  const trip = await ensureTripAccess(tripId, true, user);
+
+  if (trip.status !== TRIP_STATUSES.PENDING_ASSIGNMENT) {
+    throw new ApiError(
+      400,
+      TRIP_MESSAGES.CANNOT_ASSIGN_FLEET_STATUS(trip.status),
+    );
+  }
+
+  const changedBy = getActorUserId(user);
+  if (changedBy) {
+    await userService.getById(changedBy);
+  }
+
+  const [driver, vehicle] = await Promise.all([
+    driverService.getById(driverId),
+    vehicleService.getById(vehicleId),
+  ]);
+
+  if (driver.status !== USER_STATUSES.ACTIVE) {
+    throw new ApiError(400, TRIP_MESSAGES.DRIVER_NOT_ACTIVE);
+  }
+  driverService.ensureLicenseIsValid(driver.licenseExpiryDate);
+
+  if (
+    vehicle.status === VEHICLE_STATUSES.MAINTENANCE ||
+    vehicle.status === VEHICLE_STATUSES.RETIRED
+  ) {
+    throw new ApiError(
+      400,
+      TRIP_MESSAGES.VEHICLE_STATUS_INVALID(vehicle.status),
+    );
+  }
+
+  await orderAssignmentService.validateVehicleCapacityForTrip(tripId, vehicle);
+
+  const session = await mongoose.startSession();
+
+  try {
+    const result = await session.withTransaction(async () => {
+      const currentTrip = await ensureTripAccess(tripId, true, user, session);
+      if (
+        currentTrip.status !== TRIP_STATUSES.PENDING_ASSIGNMENT ||
+        currentTrip.vehicleId ||
+        currentTrip.driverId
+      ) {
+        throw new ApiError(409, TRIP_MESSAGES.TRIP_CHANGED_RETRY);
+      }
+
+      await lockTripScheduleResources({ vehicleId, driverId }, session);
+      await checkTripOverlap({
+        vehicleId,
+        driverId,
+        plannedStart: currentTrip.plannedStart,
+        plannedEnd: currentTrip.plannedEnd,
+        excludeTripId: tripId,
+        session,
+      });
+
+      await orderAssignmentService.validateVehicleCapacityForTrip(
+        tripId,
+        vehicle,
+        session,
+      );
+
+      const assignmentLog = await tripAssignmentRepository.create(
+        {
+          tripId,
+          newDriverId: driverId,
+          newVehicleId: vehicleId,
+          reason: reason || "Điều động tài xế và phương tiện",
+          changedBy,
+        },
+        session,
+      );
+
+      const updatedTrip = await tripRepository.updateById(
+        tripId,
+        {
+          driverId,
+          vehicleId,
+          status: TRIP_STATUSES.PLANNED,
+        },
+        session,
+      );
+
+      const orderUpdateResult =
+        await orderAssignmentService.markPendingTripOrdersDriverAssigned({
+          trip: updatedTrip,
+          actor: user,
+          session,
+        });
+
+      const changes = tripAudit.getAuditChanges(currentTrip, updatedTrip, [
+        "driverId",
+        "vehicleId",
+        "status",
+      ]);
+      if (changes.length > 0) {
+        await tripAuditLogRepository.create(
+          {
+            tripId,
+            action: "fleet_assigned",
+            performedBy: getActorUserId(user),
+            changes,
+          },
+          session,
+        );
+      }
+
+      return {
+        trip: updatedTrip,
+        assignment: assignmentLog,
+        orderStatusChanges: orderUpdateResult?.statusChanges || [],
+      };
+    });
+
+    await tripNotificationService.notifyTripFleetAssigned({
+      trip: result.trip,
+      driver,
+      vehicle,
+      actor: user,
+      orderCount: result.trip.totalOrder || 0,
+    });
+
+    if (result.orderStatusChanges.length > 0) {
+      await orderNotificationService.notifyOrderStatusChangedBatch({
+        changes: result.orderStatusChanges,
+        actor: user,
+        notes: `Chuyến ${result.trip.tripCode || tripId} đã được điều động tài xế và phương tiện`,
+      });
+    }
+
+    return {
+      trip: result.trip,
+      assignment: result.assignment,
+    };
+  } finally {
+    session.endSession();
+  }
+};
+
 const reassign = async (
   tripId,
-  { newDriverId, newVehicleId, reason, changedBy },
+  { newDriverId, newVehicleId, reason },
   user = null,
 ) => {
   const trip = await ensureTripAccess(tripId, true, user);
+
+  if (trip.status === TRIP_STATUSES.PENDING_ASSIGNMENT) {
+    throw new ApiError(400, TRIP_MESSAGES.CANNOT_REASSIGN_PENDING_ASSIGNMENT);
+  }
 
   if (
     trip.status === TRIP_STATUSES.COMPLETED ||
@@ -114,6 +280,22 @@ const reassign = async (
     throw new ApiError(400, TRIP_MESSAGES.REASSIGN_PARAMS_REQUIRED);
   }
 
+  const currentDriverId =
+    trip.driverId?._id?.toString() || trip.driverId?.toString() || null;
+  const currentVehicleId =
+    trip.vehicleId?._id?.toString() || trip.vehicleId?.toString() || null;
+  const isDriverChanging = Boolean(
+    newDriverId && newDriverId.toString() !== currentDriverId,
+  );
+  const isVehicleChanging = Boolean(
+    newVehicleId && newVehicleId.toString() !== currentVehicleId,
+  );
+
+  if (!isDriverChanging && !isVehicleChanging) {
+    throw new ApiError(400, TRIP_MESSAGES.REASSIGN_NO_CHANGE);
+  }
+
+  const changedBy = getActorUserId(user);
   if (changedBy) {
     await userService.getById(changedBy);
   }
@@ -126,56 +308,25 @@ const reassign = async (
 
   const tripUpdatePayload = {};
   let newDriver = null;
+  let newVehicle = null;
 
-  if (newDriverId) {
+  if (isDriverChanging) {
     const driver = await driverService.getById(newDriverId);
     newDriver = driver;
-    checkWarehouseAccess(driver.warehouseId, user);
-    const tripWarehouseId =
-      trip.warehouseId ||
-      trip.driverId?.warehouseId?._id ||
-      trip.driverId?.warehouseId;
-    const driverWarehouseId = driver.warehouseId?._id || driver.warehouseId;
-    if (
-      tripWarehouseId &&
-      tripWarehouseId.toString() !== driverWarehouseId?.toString()
-    ) {
-      throw new ApiError(400, TRIP_MESSAGES.DRIVER_WAREHOUSE_MISMATCH);
-    }
-
-    const routeId = trip.routeId?._id || trip.routeId;
-    if (routeId) {
-      const route = await routeService.getById(routeId);
-      tripAccess.validateRouteForTrip(route, {
-        warehouseId: driverWarehouseId,
-        tripType: trip.type,
-      });
-    }
 
     if (driver.status !== USER_STATUSES.ACTIVE) {
       throw new ApiError(400, TRIP_MESSAGES.NEW_DRIVER_NOT_ACTIVE);
     }
     driverService.ensureLicenseIsValid(driver.licenseExpiryDate);
 
-    assignmentPayload.oldDriverId = trip.driverId?._id;
+    assignmentPayload.oldDriverId = trip.driverId?._id || trip.driverId;
     assignmentPayload.newDriverId = newDriverId;
     tripUpdatePayload.driverId = newDriverId;
   }
 
-  if (newVehicleId) {
-    const vehicle = await vehicleService.getById(newVehicleId, user);
-    const tripWarehouseId =
-      trip.warehouseId ||
-      trip.driverId?.warehouseId?._id ||
-      trip.driverId?.warehouseId;
-    const vehicleWarehouseId = vehicle.warehouseId?._id || vehicle.warehouseId;
-    if (
-      vehicleWarehouseId &&
-      tripWarehouseId &&
-      vehicleWarehouseId.toString() !== tripWarehouseId.toString()
-    ) {
-      throw new ApiError(400, TRIP_MESSAGES.VEHICLE_WAREHOUSE_MISMATCH);
-    }
+  if (isVehicleChanging) {
+    const vehicle = await vehicleService.getById(newVehicleId);
+    newVehicle = vehicle;
 
     if (
       vehicle.status === VEHICLE_STATUSES.MAINTENANCE ||
@@ -187,13 +338,22 @@ const reassign = async (
       );
     }
 
-    assignmentPayload.oldVehicleId = trip.vehicleId?._id;
+    await orderAssignmentService.validateVehicleCapacityForTrip(
+      tripId,
+      vehicle,
+    );
+
+    assignmentPayload.oldVehicleId = trip.vehicleId?._id || trip.vehicleId;
     assignmentPayload.newVehicleId = newVehicleId;
     tripUpdatePayload.vehicleId = newVehicleId;
   }
 
-  const vehicleId = newVehicleId || trip.vehicleId?._id || trip.vehicleId;
-  const driverId = newDriverId || trip.driverId?._id || trip.driverId;
+  const vehicleId = isVehicleChanging
+    ? newVehicleId
+    : trip.vehicleId?._id || trip.vehicleId;
+  const driverId = isDriverChanging
+    ? newDriverId
+    : trip.driverId?._id || trip.driverId;
   const session = await mongoose.startSession();
 
   try {
@@ -220,14 +380,10 @@ const reassign = async (
         session,
       });
 
-      if (newVehicleId) {
-        const tripWarehouseId =
-          trip.warehouseId ||
-          trip.driverId?.warehouseId?._id ||
-          trip.driverId?.warehouseId;
-        await vehicleService.assignToWarehouse(
-          newVehicleId,
-          tripWarehouseId,
+      if (newVehicle) {
+        await orderAssignmentService.validateVehicleCapacityForTrip(
+          tripId,
+          newVehicle,
           session,
         );
       }
@@ -270,7 +426,7 @@ const reassign = async (
       newDriver: newDriver || result.trip.driverId,
       actor: user,
       orderCount: result.trip.totalOrder || 0,
-      vehicleChanged: Boolean(newVehicleId),
+      vehicleChanged: isVehicleChanging,
     });
 
     return result;
@@ -310,6 +466,7 @@ const getAssignmentsByTripId = async (
 };
 
 export default {
+  assignFleet,
   reassign,
   getAssignmentsByTripId,
 };

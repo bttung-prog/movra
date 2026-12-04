@@ -1,11 +1,18 @@
 export const TRIP_STATUSES = {
+  PENDING_ASSIGNMENT: "pending_assignment",
   PLANNED: "planned",
   IN_PROGRESS: "in_progress",
   COMPLETED: "completed",
   CANCELLED: "cancelled",
 };
 
+export const ASSIGNABLE_TRIP_STATUSES = [
+  TRIP_STATUSES.PENDING_ASSIGNMENT,
+  TRIP_STATUSES.PLANNED,
+];
+
 export const TRACKING_STATUSES = {
+  PENDING_ASSIGNMENT: "pending_assignment",
   PLANNED: "planned",
   DEPARTED: "departed",
   IN_PROGRESS: "in_progress",
@@ -16,6 +23,7 @@ export const TRACKING_STATUSES = {
 };
 
 export const TRIP_TRACKING_TRANSITIONS = {
+  [TRACKING_STATUSES.PENDING_ASSIGNMENT]: [TRACKING_STATUSES.CANCELLED],
   [TRACKING_STATUSES.PLANNED]: [
     TRACKING_STATUSES.DEPARTED,
     TRACKING_STATUSES.CANCELLED,

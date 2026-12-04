@@ -11,11 +11,8 @@ const mocks = vi.hoisted(() => ({
   updateById: vi.fn(),
   getUserById: vi.fn(),
   getWarehouseById: vi.fn(),
-  getDriverIdsByWarehouseId: vi.fn(),
-  getDriverById: vi.fn(),
-  getDriverByUserId: vi.fn(),
-  getDriverAll: vi.fn(),
-  getVehicleAll: vi.fn(),
+  getRouteAll: vi.fn(),
+  getTripAll: vi.fn(),
   getTripCountAll: vi.fn(),
   getTripById: vi.fn(),
   getOrderCountAll: vi.fn(),
@@ -43,21 +40,13 @@ vi.mock("../../../src/modules/warehouse/warehouse.service.js", () => ({
   default: { getById: mocks.getWarehouseById },
 }));
 
-vi.mock("../../../src/modules/driver/driver.service.js", () => ({
-  default: {
-    getIdsByWarehouseId: mocks.getDriverIdsByWarehouseId,
-    getById: mocks.getDriverById,
-    getByUserId: mocks.getDriverByUserId,
-    getAll: mocks.getDriverAll,
-  },
-}));
-
-vi.mock("../../../src/modules/vehicle/vehicle.service.js", () => ({
-  default: { getAll: mocks.getVehicleAll },
+vi.mock("../../../src/modules/route/route.service.js", () => ({
+  default: { getAll: mocks.getRouteAll },
 }));
 
 vi.mock("../../../src/modules/trip/trip.service.js", () => ({
   default: {
+    getAll: mocks.getTripAll,
     countAll: mocks.getTripCountAll,
     getById: mocks.getTripById,
   },
@@ -106,11 +95,11 @@ beforeEach(() => {
   mocks.countAll.mockResolvedValue(21);
   mocks.findById.mockResolvedValue(dispatcher);
   mocks.updateById.mockResolvedValue(dispatcher);
-  mocks.getDriverAll.mockResolvedValue({
+  mocks.getRouteAll.mockResolvedValue({
     data: [],
-    pagination: { totalDrivers: 0 },
+    pagination: { total: 0 },
   });
-  mocks.getVehicleAll.mockResolvedValue({
+  mocks.getTripAll.mockResolvedValue({
     data: [],
     pagination: { total: 0 },
   });
@@ -276,11 +265,10 @@ describe("dispatcherService dispatcher dashboard and resources", () => {
   it("aggregates counts into dashboard stats and scopes dependent service calls", async () => {
     const user = { userId, role: ROLES.DISPATCHER, warehouseId };
     mocks.findByUserId.mockResolvedValue(dispatcher);
-    mocks.getDriverAll
-      .mockResolvedValueOnce({ pagination: { totalDrivers: 20 } })
-      .mockResolvedValueOnce({ pagination: { totalDrivers: 12 } });
-    mocks.getVehicleAll.mockResolvedValueOnce({ pagination: { total: 8 } });
-    mocks.getTripCountAll.mockResolvedValueOnce(3).mockResolvedValueOnce(4);
+    mocks.getTripCountAll
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(4)
+      .mockResolvedValueOnce(3);
     mocks.getOrderCountAll.mockResolvedValueOnce(5);
 
     const result = await dispatcherService.getDashboardStats(userId, user);
@@ -294,15 +282,13 @@ describe("dispatcherService dispatcher dashboard and resources", () => {
         user: userId,
       },
       stats: {
-        drivers: { total: 20, active: 12 },
-        vehicles: { available: 8 },
-        trips: { planned: 4, inProgress: 3 },
+        trips: { pendingAssignment: 2, planned: 4, inProgress: 3 },
         orders: { unassigned: 5 },
       },
     });
-    expect(mocks.getDriverAll).toHaveBeenNthCalledWith(1, {
-      filter: { warehouseId },
-      limit: 1,
+    expect(mocks.getTripCountAll).toHaveBeenCalledWith({
+      filter: { status: "pending_assignment", deletedAt: null },
+      user,
     });
     expect(mocks.getTripCountAll).toHaveBeenCalledWith({
       filter: { status: "in_progress", deletedAt: null },
@@ -310,17 +296,17 @@ describe("dispatcherService dispatcher dashboard and resources", () => {
     });
   });
 
-  it("returns resource lists with pagination for drivers and vehicles", async () => {
-    const drivers = [{ _id: "driver-1" }];
-    const vehicles = [{ _id: "vehicle-1" }];
+  it("returns resource lists with pagination for warehouse routes and assignable trips", async () => {
+    const routes = [{ _id: "route-1" }];
+    const trips = [{ _id: "trip-1" }];
     const user = { role: ROLES.DISPATCHER, warehouseId };
     mocks.findByUserId.mockResolvedValue(dispatcher);
-    mocks.getDriverAll.mockResolvedValueOnce({
-      data: drivers,
-      pagination: { totalDrivers: 1 },
+    mocks.getRouteAll.mockResolvedValueOnce({
+      data: routes,
+      pagination: { total: 1 },
     });
-    mocks.getVehicleAll.mockResolvedValueOnce({
-      data: vehicles,
+    mocks.getTripAll.mockResolvedValueOnce({
+      data: trips,
       pagination: { total: 1 },
     });
 
@@ -330,21 +316,21 @@ describe("dispatcherService dispatcher dashboard and resources", () => {
     });
 
     expect(result).toEqual({
-      drivers,
-      vehicles,
+      routes,
+      trips,
       pagination: {
-        drivers: { totalDrivers: 1 },
-        vehicles: { total: 1 },
+        routes: { total: 1 },
+        trips: { total: 1 },
       },
     });
-    expect(mocks.getDriverAll).toHaveBeenCalledWith({
-      filter: { warehouseId, status: "active" },
+    expect(mocks.getRouteAll).toHaveBeenCalledWith({
+      filter: { status: "active" },
       page: 2,
       limit: 10,
       user,
     });
-    expect(mocks.getVehicleAll).toHaveBeenCalledWith({
-      filter: { status: "available" },
+    expect(mocks.getTripAll).toHaveBeenCalledWith({
+      filter: { status: { $in: ["pending_assignment", "planned"] } },
       page: 2,
       limit: 10,
       user,

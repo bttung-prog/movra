@@ -16,19 +16,6 @@ const driverSchema = new mongoose.Schema(
       trim: true,
     },
 
-    warehouseId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Warehouse",
-      required: true,
-    },
-
-    currentVehicleId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Vehicle",
-      unique: true,
-      sparse: true,
-    },
-
     idCardNumber: {
       type: String,
       required: true,

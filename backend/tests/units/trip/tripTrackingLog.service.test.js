@@ -351,6 +351,26 @@ describe("tripTrackingLogService", () => {
     });
   });
 
+  it("blocks DEPARTED tracking log when trip is pending_assignment without fleet", async () => {
+    mocks.findTripById.mockResolvedValue({
+      ...plannedTrip,
+      vehicleId: null,
+      driverId: null,
+      status: "pending_assignment",
+    });
+
+    await expect(
+      tripTrackingLogService.addTrackingLog(
+        "trip-1",
+        { status: "departed" },
+        { role: ROLES.ADMIN, userId: "admin-1" },
+      ),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: TRIP_MESSAGES.FLEET_NOT_ASSIGNED_FOR_DEPARTURE,
+    });
+  });
+
   it("accepts the assigned driver when driver.userId is populated", async () => {
     mocks.findTripById.mockResolvedValue({
       ...plannedTrip,
