@@ -25,40 +25,38 @@ const create = async ({ userId }, session = null) => {
     throw new ApiError(409, ACCOUNTANT_MESSAGES.ALREADY_EXISTS);
   }
 
-  let accountantCode;
-  let isUnique = false;
-  let attempts = 0;
-
-  while (!isUnique && attempts < 5) {
-    accountantCode = generateCode("ACC-");
-    if (!(await accountantRepository.findByCode(accountantCode))) {
-      isUnique = true;
+  for (let attempts = 0; attempts < 5; attempts++) {
+    const accountantCode = generateCode("ACC-");
+    if (await accountantRepository.findByCode(accountantCode, session)) {
+      continue;
     }
-    attempts++;
-  }
 
-  if (!isUnique) {
-    throw new ApiError(500, ACCOUNTANT_MESSAGES.CODE_GEN_FAILED);
-  }
+    try {
+      return await accountantRepository.create(
+        { userId, accountantCode },
+        session,
+      );
+    } catch (error) {
+      if (error?.code !== 11000) {
+        throw error;
+      }
 
-  try {
-    return await accountantRepository.create(
-      { userId, accountantCode },
-      session,
-    );
-  } catch (error) {
-    if (error?.code !== 11000) {
+      if (error.keyPattern?.userId || error.keyValue?.userId) {
+        throw new ApiError(409, ACCOUNTANT_MESSAGES.ALREADY_EXISTS);
+      }
+
+      if (error.keyPattern?.accountantCode || error.keyValue?.accountantCode) {
+        if (session) {
+          throw new ApiError(409, ACCOUNTANT_MESSAGES.CODE_ALREADY_EXISTS);
+        }
+        continue;
+      }
+
       throw error;
     }
-
-    if (error.keyPattern?.userId || error.keyValue?.userId) {
-      throw new ApiError(409, ACCOUNTANT_MESSAGES.ALREADY_EXISTS);
-    }
-    if (error.keyPattern?.accountantCode || error.keyValue?.accountantCode) {
-      throw new ApiError(409, ACCOUNTANT_MESSAGES.CODE_ALREADY_EXISTS);
-    }
-    throw error;
   }
+
+  throw new ApiError(500, ACCOUNTANT_MESSAGES.CODE_GEN_FAILED);
 };
 
 const getAll = async ({ filter = {}, page = 1, limit = 10 } = {}) => {
@@ -101,7 +99,9 @@ const getByUserId = async (userId, session = null) => {
 };
 
 const getByCode = async (accountantCode) => {
-  const accountant = await accountantRepository.findByCode(accountantCode);
+  const cleanCode =
+    typeof accountantCode === "string" ? accountantCode.trim() : accountantCode;
+  const accountant = await accountantRepository.findByCode(cleanCode);
   if (!accountant) {
     throw new ApiError(404, ACCOUNTANT_MESSAGES.NOT_FOUND);
   }
@@ -113,20 +113,22 @@ const getMyProfile = (userId) => getByUserId(userId);
 
 const updateStatus = async (accountantId, status, session = null) => {
   const accountant = await getById(accountantId, session);
-  if (status === "active") {
+  const cleanStatus = typeof status === "string" ? status.trim() : status;
+
+  if (cleanStatus === USER_STATUSES.ACTIVE) {
     const userId = accountant.userId?._id || accountant.userId;
     const user = await userService.getById(userId, session);
-    if (
-      user.role !== ROLES.ACCOUNTANT ||
-      user.status !== USER_STATUSES.ACTIVE
-    ) {
+    if (user.role !== ROLES.ACCOUNTANT) {
+      throw new ApiError(400, USER_MESSAGES.ACCOUNTANT_ROLE_INVALID);
+    }
+    if (user.status !== USER_STATUSES.ACTIVE) {
       throw new ApiError(400, USER_MESSAGES.ACCOUNTANT_USER_NOT_ACTIVE);
     }
   }
 
   const updatedAccountant = await accountantRepository.updateById(
     accountantId,
-    { status },
+    { status: cleanStatus },
     session,
   );
   if (!updatedAccountant) {
@@ -136,7 +138,8 @@ const updateStatus = async (accountantId, status, session = null) => {
   return updatedAccountant;
 };
 
-const deleteById = (accountantId) => updateStatus(accountantId, "inactive");
+const deleteById = (accountantId) =>
+  updateStatus(accountantId, USER_STATUSES.INACTIVE);
 
 export default {
   create,
