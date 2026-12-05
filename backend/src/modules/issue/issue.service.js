@@ -41,6 +41,39 @@ const validateIssue = (issue) => {
   }
 };
 
+/**
+ * Creates a completed warehouse goods-issue record for a stored order, marks its inventory as issued, and advances order status.
+ *
+ * @param {Object} payload - Warehouse issue creation payload.
+ * @param {string} payload.orderId - ID of the stored order being issued out of the warehouse.
+ * @param {string} [payload.goodsCategoryId] - Optional goods category ID validated against the inventory record.
+ * @param {string} payload.warehouseId - ID of the warehouse issuing the order.
+ * @param {string} payload.tripId - ID of the trip the order is assigned to.
+ * @param {string} payload.issuedBy - User ID of the staff member issuing the goods.
+ * @param {number} payload.quantity - Issued quantity (must exactly match the inventory quantity).
+ * @param {string} [payload.note] - Optional issue note.
+ * @param {Object|null} [currentUser=null] - Authenticated user performing the action (used for warehouse-staff scope checks and notifications).
+ *
+ * @returns {Promise<Object>} Newly created and populated goods-issue document in `COMPLETED` status.
+ *
+ * @description
+ * Business Logic:
+ * - Enforces warehouse scoping for `WAREHOUSE_STAFF` actors (must be assigned to `warehouseId`).
+ * - Validates the trip is `planned` or `in_progress`, the order is not `DIRECT` shipping mode, the order status is `stored`, and the order is assigned to `tripId`.
+ * - Validates existence of the warehouse, optional `goodsCategoryId`, and `issuedBy` user.
+ * - Inside a MongoDB transaction, verifies the order's inventory in `warehouseId` exists, is not deleted, has status `IN_STOCK`, is not `DAMAGED`, matches `quantity`, and (if supplied) matches `goodsCategoryId`.
+ * - Generates a unique `IS-` issue code with up to 5 retry attempts.
+ * - Resolves the order's target status (`TRANSPORTING` for `TRANSFER` trips; `OUT_FOR_DELIVERY` otherwise).
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction that creates the `COMPLETED` issue document, marks the inventory record as issued (`inventoryService.markAsIssuedByOrderId`), and creates an `orderTrackingLog` entry (transitioning the order to `targetStatus`).
+ * - After commit, sends an order status change notification (`orderNotificationService.notifyOrderStatusChanged`) and a warehouse issue-created notification (`warehouseNotificationService.notifyIssueCreated`).
+ *
+ * @throws {ApiError} 400 - Invalid trip/order status, `DIRECT` order, order not assigned to `tripId`, missing `issuedBy`, inventory not `IN_STOCK`/damaged, quantity mismatch, or goods category mismatch.
+ * @throws {ApiError} 403 - `WAREHOUSE_STAFF` actor is unassigned or does not belong to `warehouseId`.
+ * @throws {ApiError} 404 - Trip, order, warehouse, goods category, `issuedBy` user, or inventory record not found.
+ * @throws {ApiError} 500 - Failed to generate a unique issue code after 5 attempts.
+ */
 const create = async (
   { orderId, goodsCategoryId, warehouseId, tripId, issuedBy, quantity, note },
   currentUser = null,
@@ -214,6 +247,38 @@ const create = async (
   }
 };
 
+/**
+ * Retrieves a paginated list of goods-issue records with dynamic filtering, sorting, and warehouse-staff scoping.
+ *
+ * @param {Object} [query={}] - Query, filter, pagination, and sort parameters.
+ * @param {number|string} [query.page=1] - Page number.
+ * @param {number|string} [query.limit=10] - Items per page.
+ * @param {string} [query.issueCode] - Partial issue code matched via escaped case-insensitive regex.
+ * @param {string} [query.warehouseId] - Warehouse ID filter (ignored/overridden for `WAREHOUSE_STAFF`).
+ * @param {string} [query.orderId] - Filter by order ID.
+ * @param {string} [query.goodsCategoryId] - Filter by goods category ID.
+ * @param {string} [query.tripId] - Filter by trip ID.
+ * @param {string} [query.issuedBy] - Filter by issuing user ID.
+ * @param {string} [query.status] - Filter by issue status.
+ * @param {string|Date} [query.fromDate] - Inclusive start date (normalized to UTC `00:00:00.000`) for `issuedAt`.
+ * @param {string|Date} [query.toDate] - Inclusive end date (normalized to UTC `23:59:59.999`) for `issuedAt`.
+ * @param {string} [query.sortBy] - Field name to sort by (defaults to `createdAt` descending).
+ * @param {string} [query.sortOrder] - Sort direction (`"asc"` for ascending, descending otherwise).
+ * @param {Object|null} [currentUser=null] - Authenticated user used to enforce `WAREHOUSE_STAFF` scoping.
+ *
+ * @returns {Promise<{ data: Array<Object>, pagination: { page: number, limit: number, total: number, totalPages: number } }>} Paginated goods-issue list and metadata.
+ *
+ * @description
+ * Business Logic:
+ * - Forces `filter.warehouseId = currentUser.warehouseId` for `WAREHOUSE_STAFF` actors and rejects staff without an assigned warehouse.
+ * - Builds optional filters including regex-escaped `issueCode` search and full-UTC-day date boundaries on `issuedAt`.
+ * - Fetches matching issue records and total count in parallel.
+ *
+ * Side Effects:
+ * - None (read-only database queries).
+ *
+ * @throws {ApiError} 403 - `WAREHOUSE_STAFF` actor has no assigned `warehouseId`.
+ */
 const getAll = async (query = {}, currentUser = null) => {
   const page = parseInt(query.page, 10) || 1;
   const limit = parseInt(query.limit, 10) || 10;
@@ -343,6 +408,31 @@ const getByOrderId = async (orderId, currentUser = null) => {
   return issue;
 };
 
+/**
+ * Retrieves paginated goods-issue records associated with a specific trip, enforcing driver and warehouse-staff authorization.
+ *
+ * @param {string} tripId - ID of the trip whose issues are queried.
+ * @param {Object} [options={}] - Pagination and sorting options.
+ * @param {number} [options.page=1] - Page number.
+ * @param {number} [options.limit=10] - Items per page.
+ * @param {Object} [options.sort={ createdAt: -1 }] - MongoDB sort specification.
+ * @param {Object|null} [currentUser=null] - Authenticated actor used for driver-assignment and warehouse scoping checks.
+ *
+ * @returns {Promise<{ data: Array<Object>, pagination: { page: number, limit: number, total: number, totalPages: number } }>} Paginated trip issues and metadata.
+ *
+ * @description
+ * Business Logic:
+ * - Verifies that the trip exists via `tripService.getById`.
+ * - For `DRIVER` actors, verifies the driver is assigned to the trip (matching either `driverId` or the driver's `userId`).
+ * - For `WAREHOUSE_STAFF` actors, requires an assigned `warehouseId` and scopes returned issues to that warehouse.
+ * - Fetches trip issues and total count in parallel.
+ *
+ * Side Effects:
+ * - None (read-only database queries).
+ *
+ * @throws {ApiError} 403 - `DRIVER` is not assigned to the trip, or `WAREHOUSE_STAFF` has no assigned `warehouseId`.
+ * @throws {ApiError} 404 - Trip not found.
+ */
 const getByTripId = async (
   tripId,
   { page = 1, limit = 10, sort = { createdAt: -1 } } = {},
@@ -409,6 +499,32 @@ const getByTripId = async (
   };
 };
 
+/**
+ * Cancels a goods-issue record, restores inventory back to `IN_STOCK`, and reverts the order status to `stored`.
+ *
+ * @param {string} issueId - ID of the goods-issue record to cancel.
+ * @param {Object} [payload={}] - Optional cancellation options.
+ * @param {string} [payload.note] - Optional updated note to save on the cancelled issue (falls back to existing note).
+ * @param {Object|null} [currentUser=null] - Authenticated user requesting cancellation.
+ *
+ * @returns {Promise<Object>} Updated goods-issue document in `CANCELLED` status.
+ *
+ * @description
+ * Business Logic:
+ * - Loads the issue via `getById` (verifying warehouse access) and rejects if already `CANCELLED`.
+ * - For `WAREHOUSE_STAFF` actors, enforces that the user belongs to the issue's warehouse and is the original `issuedBy` user.
+ * - Inside a MongoDB transaction, re-validates that the issue is not yet `CANCELLED`, the order is still `out_for_delivery` or `transporting`, the trip is still `planned`, and the inventory record exists and is not deleted.
+ * - Uses atomic conditional updates for both issue cancellation (`cancelAtomic`) and inventory restoration (`markAsInStockAtomic`) to guard against concurrent state changes.
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction that marks the issue as `CANCELLED`, restores the inventory record to `IN_STOCK`, and creates an `orderTrackingLog` entry reverting the order status to `stored`.
+ * - After commit, sends a warehouse issue-cancelled notification via `warehouseNotificationService.notifyIssueCancelled`.
+ *
+ * @throws {ApiError} 400 - Issue is already `CANCELLED`, order is no longer `out_for_delivery`/`transporting`, or trip is no longer `planned`.
+ * @throws {ApiError} 403 - Actor lacks warehouse access, or `WAREHOUSE_STAFF` is not the original issuer in the same warehouse.
+ * @throws {ApiError} 404 - Issue, warehouse, order, trip, or inventory record not found.
+ * @throws {ApiError} 409 - Issue was concurrently modified, or inventory is no longer in issued state.
+ */
 const cancel = async (issueId, { note } = {}, currentUser = null) => {
   const existingIssue = await getById(issueId, currentUser);
 

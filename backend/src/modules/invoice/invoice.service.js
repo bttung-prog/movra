@@ -74,6 +74,46 @@ const getInvoiceOrderIds = (invoice) => {
   return orderIds;
 };
 
+/**
+ * Creates a new draft invoice from a single order, a list of orders, a customer billing period, or manual line items.
+ *
+ * @param {Object} payload - Invoice creation payload.
+ * @param {string} [payload.orderId] - Single order ID to bill.
+ * @param {Array<string>} [payload.orderIds] - Explicit list of order IDs to consolidate into one invoice.
+ * @param {{ fromDate: string|Date, toDate: string|Date }} [payload.billingPeriod] - Date range used to auto-select billable orders for `customerId`.
+ * @param {string} [payload.customerId] - Customer ID (required for `billingPeriod` or manual invoices; inferred from orders otherwise).
+ * @param {number} [payload.subTotal] - Optional subtotal (must match sum of `items` when items exist).
+ * @param {number} [payload.tax] - Optional explicit tax amount (defaults to `Math.round(subTotal * vatRate / 100)`).
+ * @param {number} [payload.vatRate=DEFAULT_VAT_RATE] - VAT percentage rate.
+ * @param {number} [payload.discount=0] - Discount amount deducted from `subTotal + tax`.
+ * @param {string|Date} [payload.dueDate] - Optional due date (defaults to date calculated from `paymentTerms`).
+ * @param {string} [payload.paymentTerms=PAYMENT_TERMS.IMMEDIATE] - Payment terms (`IMMEDIATE`, `NET_15`, `NET_30`).
+ * @param {Array<{ description: string, quantity: number, unitPrice: number, amount: number }>} [payload.items] - Optional explicit line items (auto-generated from target orders' shipping fees if omitted).
+ * @param {string} [payload.notes=""] - Optional invoice notes.
+ * @param {string|null} [payload.issuedBy=null] - User ID of the issuer.
+ * @param {Object|null} [session=null] - Optional MongoDB session for running inside a caller-managed transaction.
+ * @param {Object|null} [actor=null] - Optional authenticated actor used for order access validation.
+ *
+ * @returns {Promise<Object>} Newly created invoice document in `DRAFT` status.
+ *
+ * @description
+ * Business Logic:
+ * - Resolves target orders via one of three modes: `orderId`, `orderIds` (all IDs must exist), or `billingPeriod` (excludes orders already linked to active invoices).
+ * - Validates every target order is not deleted, not `CANCELLED`, does not have `shippingFeePaid`, and belongs to the same customer.
+ * - Ensures none of the target orders already belong to an active invoice, and auto-builds shipping-fee line items when `items` is empty.
+ * - Validates customer existence and copies company billing metadata (`companyName`, `taxCode`, `companyAddress`).
+ * - Validates item math (`quantity * unitPrice === amount`), reconciles `subTotal`, calculates VAT `tax`, verifies `discount <= subTotal + tax`, and checks safe-integer bounds for `totalAmount`.
+ * - Generates a unique `INV` code and initializes `paidAmount: 0`, `remainingAmount: totalAmount`, and `status: DRAFT`.
+ * - Maps MongoDB duplicate-key errors (`code === 11000`) on `orderIds`/`orderId` to a `409` conflict.
+ *
+ * Side Effects:
+ * - Inserts a new `DRAFT` invoice document in the database (within `session` if provided).
+ *
+ * @throws {ApiError} 400 - Missing/invalid orders or customer, no eligible orders in billing period, order deleted/cancelled/already paid, customer mismatch, active invoice already exists, invalid item/subtotal/discount math, or total out of safe integer range.
+ * @throws {ApiError} 403 - Actor lacks access to the specified `orderId`.
+ * @throws {ApiError} 404 - Single `orderId` or resolved customer not found.
+ * @throws {ApiError} 409 - Concurrent invoice creation violated the unique index on `orderIds`/`orderId`.
+ */
 const create = async (payload, session = null, actor = null) => {
   const {
     orderId,
@@ -330,6 +370,29 @@ const getByCode = async (invoiceCode, actor = null) => {
   return invoice;
 };
 
+/**
+ * Issues a draft invoice, transitioning it to `ISSUED` status and optionally notifying the customer.
+ *
+ * @param {string} invoiceId - ID of the invoice to issue.
+ * @param {string|null} [issuedBy=null] - Optional user ID of the staff member issuing the invoice.
+ * @param {Object|null} [session=null] - Optional MongoDB session; when provided, notification dispatch is deferred to the caller.
+ *
+ * @returns {Promise<Object>} Updated invoice document in `ISSUED` status.
+ *
+ * @description
+ * Business Logic:
+ * - Fetches the invoice and verifies its current status is `DRAFT`.
+ * - Applies an optimistic-concurrency update matching `status: DRAFT` and `updatedAt`, setting `status: ISSUED`, `issueDate: new Date()`, and `issuedBy` (if provided).
+ * - Dispatches the issued notification only when executed outside an external transaction (`!session`).
+ *
+ * Side Effects:
+ * - Updates the invoice record in the database (`status`, `issueDate`, and optionally `issuedBy`).
+ * - Sends an invoice-issued notification via `invoiceNotificationService.notifyInvoiceIssued` when `session` is null.
+ *
+ * @throws {ApiError} 400 - Invoice is not in `DRAFT` status.
+ * @throws {ApiError} 404 - Invoice not found.
+ * @throws {ApiError} 409 - Invoice state or `updatedAt` was concurrently modified.
+ */
 const issueInvoice = async (invoiceId, issuedBy = null, session = null) => {
   const invoice = await invoiceRepository.findById(invoiceId, session);
   if (!invoice) {
@@ -367,6 +430,23 @@ const issueInvoice = async (invoiceId, issuedBy = null, session = null) => {
   return updatedInvoice;
 };
 
+/**
+ * Atomically reserves a pending payment amount against an invoice's remaining balance to prevent concurrent overpayment.
+ *
+ * @param {string} invoiceId - ID of the target invoice.
+ * @param {number} amount - Payment amount to reserve into `pendingAmount`.
+ * @param {Object|null} session - MongoDB session for the active payment transaction.
+ *
+ * @returns {Promise<Object|null>} Updated invoice document if the reservation succeeded, or `null` if status/balance preconditions were not satisfied.
+ *
+ * @description
+ * Business Logic:
+ * - Restricts reservation to invoices in `ISSUED`, `PARTIALLY_PAID`, or `OVERDUE` status.
+ * - Uses an atomic MongoDB `$expr` guard ensuring `ifNull(pendingAmount, 0) + amount <= remainingAmount` before applying the increment.
+ *
+ * Side Effects:
+ * - Atomically increments `pendingAmount` on the invoice document in the database within `session`.
+ */
 const reservePendingPayment = async (invoiceId, amount, session) => {
   const reservedInvoice = await invoiceRepository.updateById(
     invoiceId,
@@ -402,6 +482,30 @@ const releasePendingPayment = async (invoiceId, amount, session) => {
   );
 };
 
+/**
+ * Updates a draft invoice's line items, tax/discount values, and recalculated totals with optimistic concurrency control.
+ *
+ * @param {string} invoiceId - ID of the draft invoice to update.
+ * @param {Object} updateData - Fields to update (e.g., `items`, `subTotal`, `vatRate`, `tax`, `discount`, `dueDate`, `notes`).
+ * @param {Object|null} [actor=null] - Authenticated actor (reserved for signature consistency).
+ *
+ * @returns {Promise<Object>} Updated invoice document.
+ *
+ * @description
+ * Business Logic:
+ * - Fetches the invoice and permits updates only when `status` is `DRAFT`.
+ * - When `items` are supplied, validates each line item (`quantity * unitPrice === amount`) and safe-integer sum; rejects if `updateData.subTotal` conflicts with the items sum, or derives `finalSubTotal` from items when `subTotal` is omitted.
+ * - Computes `tax` with precedence: explicit `updateData.tax`, else recalculated `Math.round(finalSubTotal * vatRate / 100)` when `vatRate` changes, else existing `invoice.tax`.
+ * - Verifies `discount <= finalSubTotal + tax`, validates `totalAmount = finalSubTotal + tax - discount` is a safe integer, and recomputes `remainingAmount`.
+ * - Guards the database write with `status: DRAFT` and matching `updatedAt` to prevent lost updates.
+ *
+ * Side Effects:
+ * - Updates the invoice document in the database.
+ *
+ * @throws {ApiError} 400 - Invoice is not `DRAFT`, item amounts are invalid, `subTotal` mismatches items, `discount` exceeds `subTotal + tax`, or amounts are out of safe integer range.
+ * @throws {ApiError} 404 - Invoice not found.
+ * @throws {ApiError} 409 - Invoice state or `updatedAt` was concurrently modified.
+ */
 const updateById = async (invoiceId, updateData, actor = null) => {
   const invoice = await invoiceRepository.findById(invoiceId);
   if (!invoice) {
@@ -479,6 +583,29 @@ const updateById = async (invoiceId, updateData, actor = null) => {
   return updatedInvoice;
 };
 
+/**
+ * Cancels an unpaid invoice with no pending payment reservations and notifies the customer if previously issued.
+ *
+ * @param {string} invoiceId - ID of the invoice to cancel.
+ * @param {string} reason - Cancellation reason appended to the invoice's `notes`.
+ *
+ * @returns {Promise<Object>} Updated invoice document in `CANCELLED` status.
+ *
+ * @description
+ * Business Logic:
+ * - Rejects cancellation if the invoice is `PAID`, `PARTIALLY_PAID`, has `paidAmount > 0`, has `pendingAmount > 0`, or is already `CANCELLED`.
+ * - Appends the cancellation reason to existing `notes`.
+ * - Performs an optimistic-concurrency update requiring `status` in `DRAFT`/`ISSUED`/`OVERDUE`, `paidAmount` in `[0, null]`, and matching `updatedAt`.
+ * - Sends a cancellation notification only when the prior status was `ISSUED` or `OVERDUE` (silent for `DRAFT`).
+ *
+ * Side Effects:
+ * - Updates invoice `status` to `CANCELLED` and appends cancellation details to `notes` in the database.
+ * - Sends an invoice-cancelled notification via `invoiceNotificationService.notifyInvoiceCancelled` for previously `ISSUED` or `OVERDUE` invoices.
+ *
+ * @throws {ApiError} 400 - Invoice already has payments, has pending payment reservations, or is already `CANCELLED`.
+ * @throws {ApiError} 404 - Invoice not found.
+ * @throws {ApiError} 409 - Invoice state or `updatedAt` was concurrently modified.
+ */
 const cancelInvoice = async (invoiceId, reason) => {
   const invoice = await invoiceRepository.findById(invoiceId);
   if (!invoice) {
@@ -593,6 +720,25 @@ const updatePaymentProgress = async (
   );
 };
 
+/**
+ * Batch-transitions past-due invoices to `OVERDUE` status and sends overdue payment notifications to customers.
+ *
+ * @param {Date} [cutoffDate=new Date()] - Reference cutoff timestamp used to locate past-due invoice candidates.
+ *
+ * @returns {Promise<{ scannedCount: number, updatedCount: number, invoices: Array<Object> }>} Summary of scanned candidates, updated count, and invoices marked `OVERDUE`.
+ *
+ * @description
+ * Business Logic:
+ * - Queries overdue candidate invoices up to `cutoffDate`; returns empty zero counts if none exist.
+ * - Bulk-transitions candidates still in `ISSUED` or `PARTIALLY_PAID` status to `OVERDUE`.
+ * - Reloads affected invoices and filters to those confirmed as `OVERDUE`.
+ * - Builds localized (`vi-VN`) overdue notification payloads for invoices whose customer has a linked `userId`, deduplicated via `eventKey`.
+ * - Catches and logs notification delivery failures so batch status updates are not aborted.
+ *
+ * Side Effects:
+ * - Bulk-updates matching invoice documents to `status: OVERDUE` in the database.
+ * - Bulk-inserts customer overdue notifications via `notificationService.createMany` (logs errors via `logger.error` on failure).
+ */
 const processOverdueInvoices = async (cutoffDate = new Date()) => {
   const candidates = await invoiceRepository.findOverdueCandidates(cutoffDate);
   if (!candidates || candidates.length === 0) {

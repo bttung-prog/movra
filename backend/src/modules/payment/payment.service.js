@@ -72,6 +72,38 @@ const buildVietQrUrl = (amount, paymentCode) => {
   return `https://img.vietqr.io/image/${encodeURIComponent(VIETQR_BANK_ID)}-${encodeURIComponent(VIETQR_ACCOUNT_NUMBER)}-${encodeURIComponent(template)}.png?${query}`;
 };
 
+/**
+ * Applies all downstream financial effects of a completed payment across the linked invoice, order(s), customer, and wallet inside an active transaction.
+ *
+ * @param {Object} params - Completed payment synchronization parameters.
+ * @param {string|null} [params.invoiceId] - Linked invoice ID (required whenever `orderId` is provided).
+ * @param {string|null} [params.orderId] - Linked order ID (optional; inferred from single-order invoice when fully paid).
+ * @param {number} params.paymentAmount - Amount paid in this payment.
+ * @param {string} params.paymentMethod - Payment method (`WALLET_BALANCE`, `BANK`, `CASH`, etc.).
+ * @param {string} params.payerType - Payer type (`CUSTOMER`, `DRIVER`, etc.).
+ * @param {string|null} [params.customerId] - Customer ID (inferred from invoice/order if omitted).
+ * @param {string|null} [params.paymentId=null] - Payment ID recorded on wallet debit transactions.
+ * @param {Object} params.session - Active MongoDB transaction session.
+ * @param {Object|null} [params.actor=null] - Optional authenticated actor for invoice/order access validation.
+ * @param {boolean} [params.releaseInvoiceReservation=false] - When true, also decrements `invoice.pendingAmount` by `paymentAmount`.
+ *
+ * @returns {Promise<void>} Resolves once invoice, order(s), customer, and wallet updates complete.
+ *
+ * @description
+ * Business Logic:
+ * - Rejects order payments that lack a linked `invoiceId` (`409`).
+ * - When `invoiceId` is present, validates order membership, payable invoice status (`ISSUED`, `PARTIALLY_PAID`, `OVERDUE`), and `paymentAmount <= invoice.remainingAmount`, then updates `paidAmount`, `remainingAmount`, `status` (`PAID`/`PARTIALLY_PAID`), and optionally releases `pendingAmount` with optimistic guards.
+ * - For multi-order invoices (`invoiceOrderIds.length > 1`), distributes cumulative `paidAmount` across orders via `orderService.applyInvoicePayment`; for single-order invoices, updates the order's `paymentStatus`, `paymentTime`, and (for `CUSTOMER` payers) `paymentMethod`, `shippingFeePaidAmount`, and `shippingFeePaid`.
+ * - For `WALLET_BALANCE` payments, verifies and atomically debits `customer.walletBalance` (`walletBalance >= paymentAmount`), updates `lastPurchaseDate`, and records a `PAYMENT`/`DEBIT` wallet transaction; for other methods, updates `lastPurchaseDate`.
+ *
+ * Side Effects:
+ * - Updates invoice payment progress, linked order(s), customer (`lastPurchaseDate` and optionally `walletBalance`), and inserts a `walletTransaction` record in the database within `session`.
+ *
+ * @throws {ApiError} 400 - Customer has insufficient `walletBalance` for a `WALLET_BALANCE` payment.
+ * @throws {ApiError} 403 - Actor lacks access to the invoice or order.
+ * @throws {ApiError} 404 - Invoice, order, or customer not found.
+ * @throws {ApiError} 409 - Missing `invoiceId` for an order payment, order/invoice mismatch, invoice unpayable, or concurrent invoice/order state conflict.
+ */
 const syncCompletedPaymentEffects = async ({
   invoiceId,
   orderId,
@@ -299,6 +331,42 @@ const notifyInvoicePaymentState = async ({
   return false;
 };
 
+/**
+ * Creates a customer or staff payment record, optionally issuing a draft invoice, reserving pending balance, or completing immediately.
+ *
+ * @param {Object} payload - Payment creation payload.
+ * @param {string} [payload.invoiceId] - Target invoice ID (if omitted while `orderId` is given, resolves the order's active invoice).
+ * @param {string} [payload.orderId] - Optional linked order ID.
+ * @param {string} [payload.payerType=PAYER_TYPES.CUSTOMER] - Payer type (customers are restricted to `PAYER_TYPES.CUSTOMER`).
+ * @param {number} payload.paymentAmount - Amount to pay.
+ * @param {string} payload.paymentMethod - Payment method (`WALLET_BALANCE`, `BANK`, `CASH`, etc.).
+ * @param {string} [payload.transactionReference] - Optional external bank/gateway reference.
+ * @param {string} [payload.proofUrl] - Optional payment proof image/file URL.
+ * @param {string} [payload.notes=""] - Optional payment notes.
+ * @param {boolean} [payload.isImmediateVerify=false] - Allows `ADMIN`/`ACCOUNTANT` actors to mark the payment `COMPLETED` immediately.
+ * @param {Object} actor - Authenticated actor creating the payment.
+ *
+ * @returns {Promise<Object>} Newly created payment document (`COMPLETED` or `PENDING`).
+ *
+ * @description
+ * Business Logic:
+ * - Restricts `CUSTOMER` actors to `PAYER_TYPES.CUSTOMER` and enforces resource ownership on linked invoices and orders.
+ * - Resolves `linkedInvoiceId` from `orderId` if omitted; validates invoice is payable (`DRAFT`/`ISSUED`/`PARTIALLY_PAID`/`OVERDUE`, not `PAID`/`CANCELLED`), `paymentAmount <= remainingAmount - pendingAmount`, and `orderId` belongs to the invoice.
+ * - Rejects `cancelled` orders for customer payments and pre-checks `customer.walletBalance` for `WALLET_BALANCE`.
+ * - Determines immediate completion (`WALLET_BALANCE`, or `ADMIN`/`ACCOUNTANT` with `isImmediateVerify`), generates a `PAY` code, and builds a VietQR URL for customer `BANK` payments.
+ * - Inside a MongoDB transaction: auto-issues `DRAFT` invoices, reserves `invoice.pendingAmount` for `PENDING` invoice payments (`409` on conflict), creates the payment, and runs `syncCompletedPaymentEffects` if `COMPLETED`.
+ * - Catches and logs post-commit notification errors so notification failures do not fail the payment.
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction inserting the `payment` document and (as applicable) issuing a `DRAFT` invoice, reserving `invoice.pendingAmount`, or applying full completed-payment updates via `syncCompletedPaymentEffects`.
+ * - After commit, sends pending, invoice-payment-state, or payment-completed notifications (errors logged via `logger.error`).
+ *
+ * @throws {ApiError} 400 - Missing active invoice for order, invoice already paid/cancelled/unpayable, amount exceeds available remaining balance, order/invoice mismatch, cancelled order, missing customer for wallet, or insufficient wallet balance.
+ * @throws {ApiError} 403 - Customer used non-customer `payerType` or does not own the invoice/order.
+ * @throws {ApiError} 404 - Invoice, order, or customer not found.
+ * @throws {ApiError} 409 - Concurrent reservation/payment exceeded available invoice balance or invoice/order state changed.
+ * @throws {ApiError} 500 - Missing VietQR environment configuration for customer `BANK` payments.
+ */
 const create = async (payload, actor) => {
   const {
     invoiceId,
@@ -544,6 +612,27 @@ const create = async (payload, actor) => {
   }
 };
 
+/**
+ * Creates a `PENDING` customer wallet top-up payment while enforcing unique transaction references per payment method.
+ *
+ * @param {Object} paymentData - Top-up payment fields (must include `paymentMethod`, `transactionReference`, `customerId`, `paymentAmount`, etc.).
+ * @param {Object|null} [session=null] - Optional MongoDB session for running inside a caller-managed transaction.
+ *
+ * @returns {Promise<Object>} Newly created `PENDING` `WALLET_TOP_UP` payment document.
+ *
+ * @description
+ * Business Logic:
+ * - Trims and validates that `transactionReference` is non-empty.
+ * - Checks for an existing top-up with the same `paymentMethod` and `transactionReference` to prevent duplicate credits.
+ * - Enforces `payerType: CUSTOMER`, `purpose: WALLET_TOP_UP`, and `paymentStatus: PENDING`.
+ * - Maps MongoDB duplicate-key errors (`code === 11000` on `transactionReference`) to `409`.
+ *
+ * Side Effects:
+ * - Inserts a `PENDING` `payment` document in the database (within `session` if provided).
+ *
+ * @throws {ApiError} 400 - Missing or blank `transactionReference`.
+ * @throws {ApiError} 409 - Duplicate top-up `transactionReference` already exists.
+ */
 const createWalletTopUp = async (paymentData, session = null) => {
   const transactionReference = paymentData.transactionReference?.trim();
   if (!transactionReference) {
@@ -577,6 +666,38 @@ const createWalletTopUp = async (paymentData, session = null) => {
   }
 };
 
+/**
+ * Creates a `PENDING` driver COD remittance payment covering one or more delivered orders awaiting remittance.
+ *
+ * @param {Object} payload - Driver remittance payload.
+ * @param {string} [payload.tripId] - Optional trip ID all remitted orders must belong to.
+ * @param {Array<string>} [payload.orderIds=[]] - Unique IDs of delivered COD orders being remitted.
+ * @param {number} payload.paymentAmount - Total remitted amount (must exactly equal the sum of remaining unremitted COD across `orderIds`).
+ * @param {string} payload.paymentMethod - Remittance payment method (`CASH`, `BANK`, etc.).
+ * @param {string} [payload.transactionReference] - Optional transfer reference.
+ * @param {string} [payload.proofUrl] - Optional remittance proof URL.
+ * @param {string} [payload.notes=""] - Optional remittance notes.
+ * @param {Object} driverUser - Driver actor submitting the remittance (`driverId`, `userId`).
+ * @param {Object|null} [actor=null] - Optional actor forwarded to `tripService.getById` for access checks.
+ *
+ * @returns {Promise<Object>} Newly created `PENDING` driver remittance payment document.
+ *
+ * @description
+ * Business Logic:
+ * - Validates optional `tripId`, rejects duplicate `orderIds`, and loads all target orders (`404` if any are missing).
+ * - For each order, verifies it is `DELIVERED`, not `codSettled` (`409`), assigned to `driverUser.driverId` (`403`), belongs to `tripId` (if supplied), has `codAmount > 0`, and has unremitted COD remaining.
+ * - Accumulates `expectedRemittanceAmount = sum(codAmount - codRemittedAmount)` and requires `Number(paymentAmount) === expectedRemittanceAmount`.
+ * - Rejects if any order in `orderIds` is already included in another `PENDING` remittance (`409`).
+ *
+ * Side Effects:
+ * - Inserts a `PENDING` `DRIVER` `payment` document with per-order `codOrders` breakdown in the database.
+ * - Sends a driver remittance notification via `paymentNotificationService.notifyDriverRemittanceCreated`.
+ *
+ * @throws {ApiError} 400 - Duplicate order IDs, order not delivered, order/trip mismatch, order has no COD, COD already fully remitted, or `paymentAmount` does not match expected remittance total.
+ * @throws {ApiError} 403 - Driver is not assigned to one of the COD orders (or lacks trip access).
+ * @throws {ApiError} 404 - Trip or one or more orders not found.
+ * @throws {ApiError} 409 - An order is already COD-settled or already has a pending remittance payment.
+ */
 const createDriverRemittance = async (payload, driverUser, actor = null) => {
   const {
     tripId,
@@ -701,6 +822,34 @@ const createDriverRemittance = async (payload, driverUser, actor = null) => {
   return payment;
 };
 
+/**
+ * Verifies (approves or rejects) a `PENDING` payment and atomically applies all corresponding wallet, invoice, or COD remittance effects.
+ *
+ * @param {string} paymentId - ID of the pending payment to verify.
+ * @param {Object} payload - Verification decision payload.
+ * @param {string} payload.status - Target verification outcome (`PAYMENT_STATUSES.COMPLETED` or `PAYMENT_STATUSES.FAILED`).
+ * @param {string} [payload.notes=""] - Optional verification or rejection notes appended to the payment.
+ * @param {Object} verifierUser - Authenticated staff user verifying the payment (`userId`, `role`).
+ *
+ * @returns {Promise<Object>} Updated payment document (`COMPLETED` or `FAILED`).
+ *
+ * @description
+ * Business Logic:
+ * - Validates payment existence and requires current `paymentStatus` to be `PENDING`.
+ * - Rejection path (`FAILED`): marks payment `FAILED` with a `PENDING` precondition (`409` on race); if `invoiceAmountReserved` was true, wraps payment update and `invoiceService.releasePendingPayment` in a MongoDB transaction.
+ * - Approval path (`COMPLETED`): runs a MongoDB transaction updating payment to `COMPLETED` (`invoiceAmountReserved: false`) and branches by payment type:
+ *   1. `WALLET_TOP_UP`: credits `customer.walletBalance` and records a `TOP_UP`/`CREDIT` wallet transaction.
+ *   2. Non-`DRIVER` regular payment: delegates invoice/order/customer/wallet updates to `syncCompletedPaymentEffects` (releasing reservation if reserved).
+ *   3. `DRIVER` remittance or payments with `codOrders`: validates each order is `DELIVERED`, not `codSettled`, and cumulative `collectedAfter <= codAmount` and `remittedAfter <= collectedAfter`, then bulk-updates orders with optimistic COD-amount guards (`409` on conflict).
+ *
+ * Side Effects:
+ * - Updates the `payment` document and (depending on path) releases invoice reservation, updates invoice/order/customer/wallet balances, records `walletTransaction`, or bulk-updates order COD remittance fields inside a MongoDB transaction.
+ * - After commit, sends top-up, invoice-payment-state, payment-verified, or payment-rejected notifications.
+ *
+ * @throws {ApiError} 400 - Payment is not `PENDING` (or insufficient wallet balance during sync).
+ * @throws {ApiError} 404 - Payment, customer, invoice, or COD order not found.
+ * @throws {ApiError} 409 - Payment was already verified concurrently, invoice reservation release failed, order not delivered, or order COD amounts/settlement state changed concurrently.
+ */
 const verify = async (paymentId, payload, verifierUser) => {
   const { status, notes = "" } = payload;
 
@@ -839,21 +988,22 @@ const verify = async (paymentId, payload, verifierUser) => {
         session,
       );
 
-      const walletTransaction = await walletTransactionService.recordTransaction(
-        {
-          customerId,
-          type: WALLET_TRANSACTION_TYPES.TOP_UP,
-          direction: WALLET_TRANSACTION_DIRECTIONS.CREDIT,
-          amount: payment.paymentAmount,
-          balanceBefore,
-          balanceAfter,
-          paymentId: payment._id,
-          handledBy: verifierUser.userId,
-          status: WALLET_TRANSACTION_STATUSES.SUCCESS,
-          notes: `Nạp tiền ví theo giao dịch ${payment.paymentCode}`,
-        },
-        session,
-      );
+      const walletTransaction =
+        await walletTransactionService.recordTransaction(
+          {
+            customerId,
+            type: WALLET_TRANSACTION_TYPES.TOP_UP,
+            direction: WALLET_TRANSACTION_DIRECTIONS.CREDIT,
+            amount: payment.paymentAmount,
+            balanceBefore,
+            balanceAfter,
+            paymentId: payment._id,
+            handledBy: verifierUser.userId,
+            status: WALLET_TRANSACTION_STATUSES.SUCCESS,
+            notes: `Nạp tiền ví theo giao dịch ${payment.paymentCode}`,
+          },
+          session,
+        );
 
       walletTopUpVerification = {
         customer,
@@ -991,6 +1141,33 @@ const verify = async (paymentId, payload, verifierUser) => {
   }
 };
 
+/**
+ * Refunds all or part of a `COMPLETED` or `PARTIALLY_REFUNDED` payment and reverses its invoice, order, spending, and wallet impacts atomically.
+ *
+ * @param {string} paymentId - ID of the payment to refund.
+ * @param {Object} payload - Refund details.
+ * @param {string} [payload.reason] - Reason for the refund recorded in `refundDetails`, `refundHistory`, wallet notes, and notifications.
+ * @param {number} [payload.refundAmount] - Amount to refund (defaults to the full remaining refundable amount).
+ * @param {Object} actor - Authenticated staff user executing the refund (`userId`).
+ *
+ * @returns {Promise<Object>} Updated payment document (`REFUNDED` or `PARTIALLY_REFUNDED`).
+ *
+ * @description
+ * Business Logic:
+ * - Verifies the payment exists and, inside a MongoDB transaction, requires `paymentStatus` to be `COMPLETED` or `PARTIALLY_REFUNDED` and `0 < effectiveRefundAmount <= paymentAmount - refundedAmount`.
+ * - Updates payment status (`REFUNDED` if fully refunded, else `PARTIALLY_REFUNDED`), sets `refundDetails`, increments `refundedAmount`, and appends `refundHistory` with optimistic concurrency conditions (`409` on race).
+ * - If linked to an invoice, reduces `invoice.paidAmount`, increases `remainingAmount`, reverts invoice status to `ISSUED`/`PARTIALLY_PAID`, and re-allocates or reverts linked order(s)' shipping-fee payment state; if linked directly to a customer order without an invoice, decrements `shippingFeePaidAmount` and sets `paymentStatus: PENDING`.
+ * - For `WALLET_TOP_UP` (or unlinked customer top-up), atomically debits `customer.walletBalance` (`400` if insufficient) and logs a `REFUND`/`DEBIT` wallet transaction.
+ * - For non-top-up payments, reverses `customer.totalSpent` only when the linked order is `DELIVERED` (or unlinked legacy payment); if paid via `WALLET_BALANCE`, also credits `customer.walletBalance` and logs a `REFUND`/`CREDIT` wallet transaction (`409` on concurrent customer state change).
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction updating the `payment`, linked `invoice` and `order`(s), `customer` (`walletBalance`/`totalSpent`), and inserting a `REFUND` `walletTransaction` when wallet funds move.
+ * - After commit, sends either `walletNotificationService.notifyTopUpRefunded` or `paymentNotificationService.notifyRefundCompleted`.
+ *
+ * @throws {ApiError} 400 - Payment status is not refundable, `refundAmount` is non-positive or exceeds remaining refundable balance, or customer has insufficient wallet balance to reverse a top-up.
+ * @throws {ApiError} 404 - Payment, invoice, order, or customer not found.
+ * @throws {ApiError} 409 - Refund state, customer financial state, or order state changed concurrently, or top-up payment lacks `customerId`.
+ */
 const refund = async (paymentId, payload, actor) => {
   const { reason, refundAmount } = payload;
 
@@ -1190,22 +1367,23 @@ const refund = async (paymentId, payload, actor) => {
       }
       const balanceAfter = Number(debitedCustomer.walletBalance || 0);
 
-      const walletTransaction = await walletTransactionService.recordTransaction(
-        {
-          transactionCode: generateCode("WTRX"),
-          customerId,
-          type: WALLET_TRANSACTION_TYPES.REFUND,
-          direction: WALLET_TRANSACTION_DIRECTIONS.DEBIT,
-          amount: effectiveRefundAmount,
-          balanceBefore,
-          balanceAfter,
-          paymentId,
-          status: WALLET_TRANSACTION_STATUSES.SUCCESS,
-          notes:
-            `Thu hồi tiền nạp ví ${payment.paymentCode}: ${reason || ""}`.trim(),
-        },
-        session,
-      );
+      const walletTransaction =
+        await walletTransactionService.recordTransaction(
+          {
+            transactionCode: generateCode("WTRX"),
+            customerId,
+            type: WALLET_TRANSACTION_TYPES.REFUND,
+            direction: WALLET_TRANSACTION_DIRECTIONS.DEBIT,
+            amount: effectiveRefundAmount,
+            balanceBefore,
+            balanceAfter,
+            paymentId,
+            status: WALLET_TRANSACTION_STATUSES.SUCCESS,
+            notes:
+              `Thu hồi tiền nạp ví ${payment.paymentCode}: ${reason || ""}`.trim(),
+          },
+          session,
+        );
 
       walletTopUpRefundContext = {
         customer,

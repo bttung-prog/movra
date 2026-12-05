@@ -61,6 +61,27 @@ const getTripLoadMetrics = async (
   );
 };
 
+/**
+ * Validates that assigning candidate orders to a trip does not exceed its vehicle's weight or volume capacity.
+ *
+ * @param {Object} trip - Trip document with populated `vehicleId` containing optional `capacityWeight` (kg) and `capacityVolume` (m3).
+ * @param {Array<Object>} [candidateOrders=[]] - Orders being added or validated against the trip's remaining capacity.
+ * @param {Object|null} [session=null] - Optional MongoDB session for reading current trip loads inside a transaction.
+ *
+ * @returns {Promise<void>} Resolves when capacity constraints are satisfied or no capacity limits are configured.
+ *
+ * @description
+ * Business Logic:
+ * - Exits early if the trip's vehicle is unpopulated or has neither a positive `capacityWeight` nor a positive `capacityVolume`.
+ * - Aggregates existing load metrics on the trip while excluding `candidateOrders` IDs to avoid double-counting orders already on the trip.
+ * - Adds candidate orders' weighted totals (`weight * quantity` and `volume * quantity`), rounds to 2 decimal places, and converts volume from `cm³` to `m³`.
+ * - Rejects if projected total weight exceeds `vehicle.capacityWeight` or projected total volume exceeds `vehicle.capacityVolume`.
+ *
+ * Side Effects:
+ * - None (read-only database query for existing trip loads).
+ *
+ * @throws {ApiError} 400 - Projected weight exceeds `vehicle.capacityWeight` or projected volume exceeds `vehicle.capacityVolume`.
+ */
 const assertTripCapacity = async (
   trip,
   candidateOrders = [],
@@ -160,6 +181,25 @@ const countRouteMismatchesByTripId = (tripId, routeId) => {
   return orderRepository.countRouteMismatchesByTripId(tripId, routeId);
 };
 
+/**
+ * Validates that a `DIRECT` order's pickup and delivery coordinates fall within tolerance of the trip route's origin and destination.
+ *
+ * @param {Object} order - Order document containing `pickupLocation` and `deliveryLocation` coordinates.
+ * @param {Object} trip - Trip document containing `type` and populated `routeId` (`origin`, `destination`).
+ *
+ * @returns {void} Returns normally when the trip is not `DIRECT` or both endpoints match within tolerance.
+ *
+ * @description
+ * Business Logic:
+ * - No-ops for non-`DIRECT` trips.
+ * - Requires valid GPS coordinates on both the order (`pickupLocation`, `deliveryLocation`) and the trip's route (`origin`, `destination`).
+ * - Computes Haversine distances for pickup-to-origin and delivery-to-destination and ensures neither exceeds `DIRECT_ROUTE_MATCH_TOLERANCE_KM`.
+ *
+ * Side Effects:
+ * - None (pure in-memory validation).
+ *
+ * @throws {ApiError} 400 - Missing order/route coordinates or pickup/delivery distance exceeds `DIRECT_ROUTE_MATCH_TOLERANCE_KM`.
+ */
 const assertDirectOrderMatchesRoute = (order, trip) => {
   if (trip?.type !== TRIP_TYPES.DIRECT) return;
 
@@ -240,6 +280,24 @@ const validateVehicleCapacityForTrip = async (
   await assertTripCapacity({ _id: tripId, vehicleId: vehicle }, [], session);
 };
 
+/**
+ * Transitions all `CREATED` orders on a `PICKUP` or `DIRECT` trip to `DRIVER_ASSIGNED` once a driver and vehicle are dispatched.
+ *
+ * @param {Object} params - Assignment update parameters.
+ * @param {Object} params.trip - Trip document (requires `_id` and `type`; optionally `tripCode`).
+ * @param {Object|null} [params.actor=null] - Authenticated actor recorded as `changedBy` in tracking logs.
+ * @param {Object|null} [params.session=null] - Optional MongoDB session for running inside a caller's transaction.
+ *
+ * @returns {Promise<{ updatedCount: number, statusChanges: Array<{ order: Object, oldStatus: string, newStatus: string }> }>} Count and per-order status change metadata for downstream notifications.
+ *
+ * @description
+ * Business Logic:
+ * - Applies only to `PICKUP` and `DIRECT` trips; returns zero updates immediately for other trip types or if no `CREATED` orders exist on the trip.
+ * - Bulk-updates matching non-deleted `CREATED` orders to `DRIVER_ASSIGNED` and writes a tracking log entry per updated order.
+ *
+ * Side Effects:
+ * - Bulk-updates matching orders' `status` to `DRIVER_ASSIGNED` and bulk-inserts `orderTrackingLog` documents in the database (within `session` if provided).
+ */
 const markPendingTripOrdersDriverAssigned = async ({
   trip,
   actor = null,
@@ -296,6 +354,33 @@ const markPendingTripOrdersDriverAssigned = async ({
   };
 };
 
+/**
+ * Assigns one or more orders to a trip with full eligibility, routing, capacity, and concurrency validation.
+ *
+ * @param {Object} payload - Order assignment payload.
+ * @param {string} payload.tripId - ID of the target trip.
+ * @param {Array<string>} [payload.orderIds=[]] - IDs of orders to assign to the trip.
+ * @param {Object|null} [user=null] - Authenticated actor performing the assignment (used for access checks, tracking logs, and notifications).
+ *
+ * @returns {Promise<{ assignedCount: number, tripId: string }>} Summary containing the assigned order count and trip ID.
+ *
+ * @description
+ * Business Logic:
+ * - Validates the trip is in an assignable status (`ASSIGNABLE_TRIP_STATUSES`) and that all requested `orderIds` exist.
+ * - Enforces order-to-trip compatibility: `DIRECT` trips accept only a single `DIRECT` order in pickup-assignable status (with `totalOrder === 0`); non-`DIRECT` trips reject `DIRECT` orders (`PICKUP` requires pickup-assignable statuses; `TRANSFER`/`DELIVERY` require `STORED`).
+ * - Verifies warehouse access, ensures orders are not assigned to a different trip, validates route match for `TRANSFER` trips, enforces `DIRECT` coordinate tolerance, checks `destinationWarehouseId` match for `DELIVERY` trips, validates dispatcher warehouse references, and checks vehicle capacity.
+ * - Re-loads and re-validates trip, orders, rules, and capacity inside a MongoDB transaction to eliminate TOCTOU races.
+ * - Updates `STORED` orders' `tripId`/`warehouseId` and updates pickup orders (also transitioning to `DRIVER_ASSIGNED` when `trip.status === PLANNED`) with conditional filters (`409` on modified-count mismatch).
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction that updates assigned orders, bulk-inserts `orderTrackingLog` entries, and syncs `trip.totalOrder` via `tripService.syncTotalOrder`.
+ * - After commit, notifies the trip's assigned driver (if present) via `tripNotificationService.notifyTripOrdersUpdated`.
+ *
+ * @throws {ApiError} 400 - Trip not assignable, order/trip type or status mismatch, `DIRECT` trip exceeds 1 order, route/warehouse/delivery-destination mismatch, or vehicle capacity exceeded.
+ * @throws {ApiError} 403 - Actor lacks trip/order warehouse access, or dispatcher assigns an order lacking warehouse/trip reference.
+ * @throws {ApiError} 404 - Trip or one or more orders not found.
+ * @throws {ApiError} 409 - Order is already assigned to another trip or was concurrently modified during assignment.
+ */
 const assignOrdersToTrip = async ({ tripId, orderIds = [] }, user = null) => {
   const trip = await tripService.getById(tripId, true, user);
   if (!ASSIGNABLE_TRIP_STATUSES.includes(trip.status)) {
@@ -579,6 +664,31 @@ const isResolvedOrderReleasable = (trip, order) =>
         ORDER_STATUSES.RETURNED,
       ].includes(order.status));
 
+/**
+ * Detaches one or more orders from their assigned trips, restores appropriate order statuses, and syncs trip counts.
+ *
+ * @param {Object} payload - Order unassignment payload.
+ * @param {Array<string>} [payload.orderIds=[]] - IDs of orders to unassign from their current trips.
+ * @param {Object|null} [user=null] - Authenticated actor performing the unassignment.
+ *
+ * @returns {Promise<{ unassignedCount: number }>} Count of unassigned orders.
+ *
+ * @description
+ * Business Logic:
+ * - Loads all requested orders and verifies none are missing, all are currently assigned to a trip, and the actor has access to both each order's warehouse and its assigned trip.
+ * - Allows unassigning only when the trip is in `ASSIGNABLE_TRIP_STATUSES` or the order is releasable from a `COMPLETED`/`CANCELLED` trip (`isResolvedOrderReleasable`), and the order is in a detachable status (`CREATED`, `STORED`, `DRIVER_ASSIGNED`, `PICKUP_SCHEDULED`, `FAILED`, `RETURNED`).
+ * - Inside a MongoDB transaction, re-validates trip access/status and computes each order's restored status: `STORED` keeps `STORED`; `FAILED`/`RETURNED` becomes `RETURNED` (if `DIRECT` and picked up), `CREATED` (if `DIRECT` and not picked up), or `STORED` (non-`DIRECT`); other statuses revert to `CREATED`. Backfills `warehouseId` from the trip if missing.
+ * - Executes a conditional `bulkWrite` matching `_id`, `tripId`, `status`, and `deletedAt: null` (`409` if `matchedCount` differs).
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction that bulk-updates orders (`tripId: null`, restored `status`, optional `warehouseId`) and syncs `totalOrder` on every affected trip via `tripService.syncTotalOrders`.
+ * - After commit, notifies each affected trip's assigned driver (grouped by trip) via `tripNotificationService.notifyTripOrdersUpdated`.
+ *
+ * @throws {ApiError} 400 - Order is not assigned to any trip, trip status does not allow unassigning, or order status cannot be unassigned.
+ * @throws {ApiError} 403 - Actor lacks warehouse or trip access.
+ * @throws {ApiError} 404 - One or more orders (or their trips) not found.
+ * @throws {ApiError} 409 - One or more orders were concurrently modified before bulk unassignment completed.
+ */
 const unassignOrdersFromTrip = async ({ orderIds = [] }, user = null) => {
   const orders = await orderRepository.findByIds(orderIds);
   if (orders.length !== orderIds.length) {
@@ -751,6 +861,25 @@ const countUnfinishedOrdersByTrip = async (trip, session = null) => {
   return orderRepository.countUnfinishedOrdersByTrip(tripId, tripType, session);
 };
 
+/**
+ * Releases and transitions remaining `FAILED` or `RETURNED` orders when a trip is completed.
+ *
+ * @param {Object} trip - Completed trip document (requires `_id` and `type`).
+ * @param {Object|null} [session=null] - Optional MongoDB session for running inside the trip-completion transaction.
+ * @param {Object|null} [user=null] - Authenticated actor recorded as `changedBy` in tracking logs.
+ *
+ * @returns {Promise<{ statusChanges: Array<{ order: Object, oldStatus: string, newStatus: string }> }|undefined>} Status-change summary for updated orders, or `undefined` if no failed/returned orders remain on the trip.
+ *
+ * @description
+ * Business Logic:
+ * - For `DIRECT` trips: finds `FAILED`/`RETURNED` orders and transitions them to `RETURNED` (if already `RETURNED` or `pickedUpAt` is set) or `CREATED` (if pickup failed), clearing `tripId`.
+ * - For `PICKUP` trips: finds `FAILED` orders and reverts them to `CREATED`, clearing `tripId`.
+ * - For `TRANSFER`/`DELIVERY` trips: groups `FAILED`/`RETURNED` orders so `RETURNED` stays `RETURNED` and `FAILED` reverts to `STORED`, clearing `tripId`.
+ * - Inserts a tracking log explaining the post-completion disposition for every updated order.
+ *
+ * Side Effects:
+ * - Updates affected orders (`tripId: null`, new `status`) and bulk-inserts `orderTrackingLog` entries in the database (within `session` if provided).
+ */
 const handleOrdersOnTripCompletion = async (
   trip,
   session = null,
@@ -923,6 +1052,27 @@ const handleOrdersOnTripCompletion = async (
   };
 };
 
+/**
+ * Detaches all non-deleted orders from a cancelled trip and reverts them to their pre-trip status.
+ *
+ * @param {Object} trip - Cancelled trip document (requires `_id` and `type`).
+ * @param {Object|null} [session=null] - Optional MongoDB session for running inside the trip-cancellation transaction.
+ * @param {Object|null} [user=null] - Authenticated actor recorded as `changedBy` in tracking logs.
+ *
+ * @returns {Promise<{ statusChanges: Array<{ order: Object, oldStatus: string, newStatus: string }> }|undefined>} Status-change summary for detached orders, or `undefined` if the trip has no orders.
+ *
+ * @description
+ * Business Logic:
+ * - Loads all non-deleted orders assigned to the trip; exits early if none exist.
+ * - For `DIRECT` trips, blocks cancellation if any order has `pickedUpAt` set or is already in a post-pickup status (`PICKED_UP`, `OUT_FOR_DELIVERY`, `DELIVERY_SCHEDULED`, `TRANSPORTING`); otherwise reverts orders to `CREATED`.
+ * - For `PICKUP` trips, reverts orders to `CREATED`; for `TRANSFER`/`DELIVERY` trips, reverts orders to `STORED`.
+ * - Bulk-clears `tripId`, updates `status`, and records a cancellation tracking log per order.
+ *
+ * Side Effects:
+ * - Bulk-updates affected orders (`tripId: null`, reverted `status`) and bulk-inserts `orderTrackingLog` entries in the database (within `session` if provided).
+ *
+ * @throws {ApiError} 400 - Attempting to cancel a `DIRECT` trip that already has picked-up or in-transit orders.
+ */
 const handleOrdersOnTripCancellation = async (
   trip,
   session = null,

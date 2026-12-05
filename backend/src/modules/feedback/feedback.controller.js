@@ -12,7 +12,7 @@ const create = async (req, res, next) => {
       customerId: req.user.customerId,
     };
 
-    const feedback = await feedbackService.createFeedback(req.body, actor);
+    const feedback = await feedbackService.create(req.body, actor);
     return ApiResponse.created(res, feedback, FEEDBACK_MESSAGES.CREATE_SUCCESS);
   } catch (error) {
     next(error);
@@ -29,11 +29,7 @@ const reply = async (req, res, next) => {
       driverId: req.user.driverId,
     };
 
-    const feedback = await feedbackService.replyFeedback(
-      id,
-      driverResponse,
-      actor,
-    );
+    const feedback = await feedbackService.reply(id, driverResponse, actor);
     return ApiResponse.success(res, feedback, FEEDBACK_MESSAGES.REPLY_SUCCESS);
   } catch (error) {
     next(error);

@@ -47,6 +47,28 @@ const ensureTripAccess = async (
   return trip;
 };
 
+/**
+ * Handles trip departure side effects by recording start time and opening a `vehicleUsageLog` if none exists yet.
+ *
+ * @param {Object} params - Departure handler parameters.
+ * @param {Object} params.trip - Trip document entering `IN_PROGRESS` status.
+ * @param {string} params.targetVehicleId - ID of the vehicle assigned to the trip.
+ * @param {string} params.targetDriverId - ID of the driver assigned to the trip.
+ * @param {number} [params.odometerReading] - Optional starting odometer reading (falls back to `vehicle.currentOdometer || 0`).
+ * @param {Object} params.session - Active MongoDB transaction session.
+ *
+ * @returns {Promise<{ status: string, actualStart: Date }>} Trip status update fields (`IN_PROGRESS` and `actualStart`).
+ *
+ * @description
+ * Business Logic:
+ * - Preserves existing `trip.actualStart` if already set; otherwise uses `new Date()`.
+ * - Checks existing vehicle usage logs for `trip._id`; if none exist, creates an open usage log recording `startOdo` and `startTime`.
+ *
+ * Side Effects:
+ * - Conditionally inserts a new `vehicleUsageLog` document in the database within `session` (which may also update vehicle state via `vehicleUsageLogService.create`).
+ *
+ * @throws {ApiError} 404 - Assigned vehicle not found when creating the usage log.
+ */
 const handleTripDeparture = async ({
   trip,
   targetVehicleId,
@@ -77,6 +99,30 @@ const handleTripDeparture = async ({
   return { status: TRIP_STATUSES.IN_PROGRESS, actualStart };
 };
 
+/**
+ * Finalizes a trip as `COMPLETED`, validating no unfinished orders remain, releasing failed/returned orders, closing vehicle usage logs, and freeing the vehicle.
+ *
+ * @param {Object} params - Completion handler parameters.
+ * @param {Object} params.trip - Trip document being completed.
+ * @param {string} params.targetVehicleId - ID of the vehicle assigned to the trip.
+ * @param {number} [params.odometerReading] - Optional ending odometer reading (defaults to `Math.max(startOdo, currentOdometer, startOdo + totalDistance)`).
+ * @param {Object} params.session - Active MongoDB transaction session.
+ * @param {Object|null} [params.user=null] - Authenticated actor recorded on post-completion order tracking logs.
+ *
+ * @returns {Promise<{ status: string, actualEnd: Date, orderStatusChanges: Array<Object> }>} Trip completion update fields and detached order status changes for notifications.
+ *
+ * @description
+ * Business Logic:
+ * - Counts unfinished orders on the trip and rejects completion (`400`) if any remain.
+ * - Delegates disposition of remaining `FAILED`/`RETURNED` orders to `orderAssignmentService.handleOrdersOnTripCompletion`.
+ * - Locates any open `vehicleUsageLog` (`endOdo == null`); if found, computes `endOdo`, closes the usage log with `endTime: actualEnd`, and transitions the vehicle back to `AVAILABLE`.
+ *
+ * Side Effects:
+ * - Updates failed/returned orders and inserts order tracking logs, closes the active `vehicleUsageLog`, and sets `vehicle.status` to `AVAILABLE` in the database within `session`.
+ *
+ * @throws {ApiError} 400 - One or more orders on the trip are still unfinished.
+ * @throws {ApiError} 404 - Assigned vehicle not found when closing an active usage log.
+ */
 const handleTripCompletion = async ({
   trip,
   targetVehicleId,
@@ -145,6 +191,29 @@ const handleTripCompletion = async ({
   };
 };
 
+/**
+ * Finalizes a trip as `CANCELLED`, detaching assigned orders, closing any open vehicle usage log, and returning the vehicle to `AVAILABLE`.
+ *
+ * @param {Object} params - Cancellation handler parameters.
+ * @param {Object|null} [params.trip] - Trip document (loaded by `tripId` inside `session` if omitted).
+ * @param {string} [params.tripId] - Trip ID used when `trip` is not already provided.
+ * @param {string|null} [params.targetVehicleId] - ID of the assigned vehicle (if any).
+ * @param {Object} params.session - Active MongoDB transaction session.
+ * @param {Object|null} [params.user=null] - Authenticated actor recorded on order cancellation tracking logs.
+ *
+ * @returns {Promise<{ status: string, orderStatusChanges: Array<Object> }>} Trip cancellation update fields and reverted order status changes.
+ *
+ * @description
+ * Business Logic:
+ * - Resolves the trip document and delegates detaching/reverting all non-deleted orders to `orderAssignmentService.handleOrdersOnTripCancellation`.
+ * - Finds any open `vehicleUsageLog` (`endOdo == null`); when both an open log and `targetVehicleId` exist, closes the log with `endOdo = Math.max(startOdo, currentOdometer)` and transitions the vehicle back to `AVAILABLE`.
+ *
+ * Side Effects:
+ * - Detaches/updates orders and inserts order tracking logs, closes any open `vehicleUsageLog`, and sets `vehicle.status` to `AVAILABLE` in the database within `session`.
+ *
+ * @throws {ApiError} 400 - Attempting to cancel a `DIRECT` trip that already has picked-up or in-transit orders.
+ * @throws {ApiError} 404 - Assigned vehicle not found when closing an active usage log.
+ */
 const handleTripCancellation = async ({
   trip,
   tripId,
@@ -204,6 +273,38 @@ const handleTripCancellation = async ({
   };
 };
 
+/**
+ * Records a new trip tracking log entry and atomically drives trip lifecycle transitions (`DEPARTED`, `COMPLETED`, `CANCELLED`).
+ *
+ * @param {string} tripId - ID of the trip receiving the tracking update.
+ * @param {Object} payload - Tracking log payload.
+ * @param {string} payload.status - Tracking status (`DEPARTED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`, etc.).
+ * @param {number} [payload.latitude] - Optional GPS latitude.
+ * @param {number} [payload.longitude] - Optional GPS longitude.
+ * @param {string} [payload.address] - Optional location address.
+ * @param {number} [payload.speed] - Optional vehicle speed reading.
+ * @param {string} [payload.notes] - Optional tracking notes.
+ * @param {string} [payload.reportedBy] - Optional user ID reporting the tracking update.
+ * @param {number} [payload.odometerReading] - Optional odometer reading applied during `DEPARTED` or `COMPLETED`.
+ * @param {Object|null} [user=null] - Authenticated actor used for access, driver-ownership, audit, and notification handling.
+ *
+ * @returns {Promise<Object>} Newly created `tripTrackingLog` document.
+ *
+ * @description
+ * Business Logic:
+ * - Verifies trip access and rejects logging on terminal trips (`COMPLETED`/`CANCELLED`) or manually logging `PLANNED`/`PENDING_ASSIGNMENT`.
+ * - Requires assigned driver and vehicle before logging `DEPARTED`; restricts `DRIVER` actors strictly to trips they are assigned to (`403`).
+ * - Validates `currentTrackingStatus -> status` against `TRIP_TRACKING_TRANSITIONS`, ensures driver is `ACTIVE` with a valid license for `DEPARTED`/`IN_PROGRESS`, and validates `reportedBy` user.
+ * - Inside a MongoDB transaction, inserts the tracking log, invokes the matching lifecycle handler (`handleTripDeparture`, `handleTripCompletion`, or `handleTripCancellation`), updates the trip if status fields changed, and records `status_changed` in `tripAuditLog`.
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction inserting `tripTrackingLog`, optionally updating `trip`, `tripAuditLog`, `vehicleUsageLog`, `vehicle.status`, and affected `order`s/order tracking logs.
+ * - After commit, dispatches batch order status notifications via `orderNotificationService.notifyOrderStatusChangedBatch` when orders changed status.
+ *
+ * @throws {ApiError} 400 - Terminal trip, disallowed log status, missing fleet on departure, invalid tracking status transition, inactive driver/expired license, unfinished orders on completion, or picked-up orders on `DIRECT` cancellation.
+ * @throws {ApiError} 403 - Actor lacks warehouse access or `DRIVER` is not assigned to the trip.
+ * @throws {ApiError} 404 - Trip, driver, `reportedBy` user, or vehicle not found.
+ */
 const addTrackingLog = async (
   tripId,
   {

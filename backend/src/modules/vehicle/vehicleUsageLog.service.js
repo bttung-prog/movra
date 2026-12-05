@@ -12,6 +12,35 @@ import vehicleService from "./vehicle.service.js";
 import vehicleRepository from "./vehicle.repository.js";
 import vehicleUsageLogRepository from "./vehicleUsageLog.repository.js";
 
+/**
+ * Opens a new vehicle usage log for a trip and transitions the vehicle to `IN_USE` status.
+ *
+ * @param {Object} payload - Usage log creation payload.
+ * @param {string} payload.vehicleId - ID of the vehicle being checked out.
+ * @param {string} payload.driverId - ID of the driver operating the vehicle.
+ * @param {string} payload.tripId - ID of the trip associated with this usage log.
+ * @param {number} payload.startOdo - Starting odometer reading (must be `>= vehicle.currentOdometer`).
+ * @param {Date|string} [payload.startTime=new Date()] - Usage start timestamp.
+ * @param {string} [payload.notes=""] - Optional usage notes.
+ * @param {Object|null} [payload.session=null] - Optional external MongoDB session; starts an internal transaction when null.
+ * @param {Object|null} [user=null] - Authenticated actor used for trip access validation.
+ *
+ * @returns {Promise<Object>} Newly created open `vehicleUsageLog` document.
+ *
+ * @description
+ * Business Logic:
+ * - Loads `vehicle`, `driver`, and `trip` (with access check) in parallel.
+ * - Verifies `vehicleId` and `driverId` match the trip's assigned vehicle and driver.
+ * - Rejects if the vehicle is `IN_USE`, `MAINTENANCE`, or `RETIRED`, or if `startOdo < vehicle.currentOdometer`.
+ * - Inside a MongoDB transaction (internal or external), re-checks that no open usage log exists for `vehicleId`, creates the usage log, and sets `vehicle.status` to `IN_USE`.
+ *
+ * Side Effects:
+ * - Inserts a `vehicleUsageLog` document and updates `vehicle.status` to `IN_USE` in the database within the transaction.
+ *
+ * @throws {ApiError} 400 - Vehicle/driver mismatches the trip, vehicle is `IN_USE`/`MAINTENANCE`/`RETIRED`, an open usage log already exists for the vehicle, or `startOdo` is less than `vehicle.currentOdometer`.
+ * @throws {ApiError} 403 - Actor lacks access to the trip.
+ * @throws {ApiError} 404 - Vehicle, driver, or trip not found.
+ */
 const create = async (
   {
     vehicleId,
@@ -125,7 +154,6 @@ const getAll = async ({
   page = 1,
   limit = 10,
   sort = { createdAt: -1 },
-  user = null,
 } = {}) => {
   const pageNumber = Math.max(1, parseInt(page, 10) || 1);
   const limitNumber = Math.max(1, parseInt(limit, 10) || 10);
@@ -212,7 +240,6 @@ const getByDriverId = async ({
   page = 1,
   limit = 20,
   sort = { createdAt: -1 },
-  user = null,
 } = {}) => {
   await driverService.getById(driverId);
 
@@ -275,6 +302,30 @@ const getStatsByVehicleId = async ({
   return vehicleUsageLogRepository.aggregateStats(vehicleId, matchFilter);
 };
 
+/**
+ * Updates a vehicle usage log while validating odometer/time bounds, trip-resource consistency, and advancing the vehicle's odometer.
+ *
+ * @param {string} logId - ID of the usage log to update.
+ * @param {Object} updateData - Partial usage log fields (`startOdo`, `endOdo`, `startTime`, `endTime`, `vehicleId`, `driverId`, `tripId`, `fuelConsumed`, `notes`, etc.).
+ * @param {Object|null} [externalSession=null] - Optional external MongoDB session; starts an internal transaction when null.
+ * @param {Object|null} [user=null] - Authenticated actor used for vehicle and trip access validation.
+ *
+ * @returns {Promise<Object>} Updated `vehicleUsageLog` document.
+ *
+ * @description
+ * Business Logic:
+ * - Loads the non-deleted usage log (checking vehicle access via `getById`).
+ * - Validates merged odometer and timestamp bounds (`endOdo >= startOdo`, `startTime <= endTime`).
+ * - Validates merged `vehicleId`, `driverId`, and `tripId` exist and ensures the vehicle and driver match the target trip's assignments.
+ * - Inside a MongoDB transaction (internal or external), persists `updateData` and, when `endOdo` is provided, monotonically raises `vehicle.currentOdometer` using `$max`.
+ *
+ * Side Effects:
+ * - Updates the `vehicleUsageLog` document and (when `endOdo` is non-null) raises `vehicle.currentOdometer` in the database within the transaction.
+ *
+ * @throws {ApiError} 400 - `endOdo < startOdo`, `startTime > endTime`, or vehicle/driver does not match the trip.
+ * @throws {ApiError} 403 - Actor lacks access to the vehicle or trip.
+ * @throws {ApiError} 404 - Usage log, vehicle, driver, or trip not found.
+ */
 const updateById = async (
   logId,
   updateData,
@@ -378,6 +429,32 @@ const updateById = async (
   }
 };
 
+/**
+ * Closes an open vehicle usage log with ending odometer/fuel readings, advances the vehicle's odometer, and releases the vehicle to `AVAILABLE`.
+ *
+ * @param {Object} payload - Check-out payload.
+ * @param {string} payload.logId - ID of the open usage log to close.
+ * @param {number} payload.endOdo - Ending odometer reading (must be `>= startOdo`).
+ * @param {Date|string} [payload.endTime=new Date()] - Ending timestamp (must be `>= startTime`).
+ * @param {number} [payload.fuelConsumed=0] - Fuel consumed during usage.
+ * @param {string} [payload.notes] - Optional notes replacing existing notes when provided.
+ * @param {Object|null} [payload.user=null] - Authenticated actor used for vehicle access validation.
+ *
+ * @returns {Promise<Object>} Updated closed `vehicleUsageLog` document.
+ *
+ * @description
+ * Business Logic:
+ * - Loads the usage log via `getById` and rejects if it has already been checked out (`endOdo != null`).
+ * - Validates chronological order (`startTime <= endTime`) and monotonic odometer (`endOdo >= startOdo`).
+ * - Inside a MongoDB transaction, closes the usage log, raises `vehicle.currentOdometer` via `$max`, and sets `vehicle.status` to `AVAILABLE` unless the vehicle is currently `MAINTENANCE` or `RETIRED`.
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction updating the `vehicleUsageLog`, updating `vehicle.currentOdometer` (`$max`), and conditionally updating `vehicle.status` to `AVAILABLE`.
+ *
+ * @throws {ApiError} 400 - Usage log is already checked out, `endTime` is before `startTime`, or `endOdo < startOdo`.
+ * @throws {ApiError} 403 - Actor lacks access to the vehicle.
+ * @throws {ApiError} 404 - Usage log or vehicle not found.
+ */
 const checkOut = async ({
   logId,
   endOdo,
