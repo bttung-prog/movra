@@ -68,6 +68,39 @@ const getEndDateFilter = (endDate) => {
   return { $lte: new Date(endDate) };
 };
 
+/**
+ * Reports a pickup or delivery failure for an order on a trip, updates order failure state, and logs tracking history.
+ *
+ * @param {Object} payload - Failure report payload.
+ * @param {string} payload.orderId - ID of the order that failed pickup or delivery.
+ * @param {string} payload.tripId - ID of the trip the order is currently assigned to.
+ * @param {string} payload.failureReasonType - Categorized failure reason type.
+ * @param {string} payload.failureReasonDescription - Detailed description/notes for the failure.
+ * @param {string} payload.reportedBy - User ID of the person reporting the failure.
+ * @param {number} [payload.latitude] - GPS latitude where the failure was reported.
+ * @param {number} [payload.longitude] - GPS longitude where the failure was reported.
+ * @param {string} [payload.address] - Address where the failure occurred.
+ * @param {Object|null} [payload.user=null] - Authenticated actor used for access and driver-assignment checks.
+ *
+ * @returns {Promise<Object>} Newly created failure reason record retrieved by ID.
+ *
+ * @description
+ * Business Logic:
+ * - Validates existence and actor access for `order`, `trip`, and `reportedBy` user in parallel.
+ * - Verifies that a `DRIVER` actor is actually assigned to the trip via `checkDriverAssignment`.
+ * - Rejects reports if the order is already in a terminal status (`delivered`, `returned`, `cancelled`), is not assigned to `tripId`, or if the trip is `cancelled`.
+ * - Re-loads and re-validates the order's status and trip membership inside a MongoDB transaction to guard against race conditions.
+ * - Computes `allowReturned` based on trip type (`DIRECT` trips allow returning only if the order was already picked up; `PICKUP` trips disallow returning; other trip types allow returning) and increments the order's failure attempt.
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction that creates a `failureReason` document, updates the order's failure attempt/status (`orderService.recordFailureAttempt`), and inserts an `orderTrackingLog` entry.
+ * - Sends an order status change notification via `orderNotificationService.notifyOrderStatusChanged` after the transaction commits.
+ *
+ * @throws {ApiError} 400 - Order is in a terminal status (`delivered`, `returned`, `cancelled`), order does not belong to `tripId`, or trip is `cancelled`.
+ * @throws {ApiError} 403 - Driver is not assigned to the trip, or actor lacks access to the order/trip.
+ * @throws {ApiError} 404 - Order, trip, or `reportedBy` user not found.
+ * @throws {ApiError} 409 - Order was concurrently modified while recording the failure attempt.
+ */
 const create = async ({
   orderId,
   tripId,

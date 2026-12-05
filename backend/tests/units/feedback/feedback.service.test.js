@@ -143,13 +143,10 @@ beforeEach(() => {
   mocks.tripGetIdsByWarehouseId.mockResolvedValue([tripId]);
 });
 
-describe("feedbackService.createFeedback", () => {
+describe("feedbackService.create", () => {
   it("rejects users who are not customers", async () => {
     await expect(
-      feedbackService.createFeedback(
-        { orderId, rating: 5 },
-        { role: ROLES.DRIVER },
-      ),
+      feedbackService.create({ orderId, rating: 5 }, { role: ROLES.DRIVER }),
     ).rejects.toMatchObject({
       statusCode: 403,
       message: FEEDBACK_MESSAGES.CREATE_ACCESS_DENIED,
@@ -166,7 +163,7 @@ describe("feedbackService.createFeedback", () => {
     });
 
     await expect(
-      feedbackService.createFeedback(
+      feedbackService.create(
         { orderId, rating: 5 },
         { role: ROLES.CUSTOMER, customerId },
       ),
@@ -186,7 +183,7 @@ describe("feedbackService.createFeedback", () => {
     });
 
     await expect(
-      feedbackService.createFeedback(
+      feedbackService.create(
         { orderId, rating: 5 },
         { role: ROLES.CUSTOMER, customerId },
       ),
@@ -207,7 +204,7 @@ describe("feedbackService.createFeedback", () => {
       isFeedbacked: false,
     });
 
-    const result = await feedbackService.createFeedback(
+    const result = await feedbackService.create(
       { orderId, rating: 5, tags: ["friendly"], comment: "Great service" },
       { role: ROLES.CUSTOMER, customerId },
     );
@@ -245,7 +242,7 @@ describe("feedbackService.createFeedback", () => {
     });
 
     await expect(
-      feedbackService.createFeedback(
+      feedbackService.create(
         { orderId, rating: 5 },
         { role: ROLES.CUSTOMER, customerId },
       ),
@@ -257,7 +254,7 @@ describe("feedbackService.createFeedback", () => {
   });
 });
 
-describe("feedbackService.replyFeedback", () => {
+describe("feedbackService.reply", () => {
   it("allows an admin to reply to feedback", async () => {
     const actor = { role: ROLES.ADMIN, userId: "admin-1" };
     const feedback = {
@@ -273,11 +270,7 @@ describe("feedbackService.replyFeedback", () => {
     });
 
     await expect(
-      feedbackService.replyFeedback(
-        feedbackId,
-        "Thanks for the feedback",
-        actor,
-      ),
+      feedbackService.reply(feedbackId, "Thanks for the feedback", actor),
     ).resolves.toMatchObject({
       _id: feedbackId,
       driverResponse: "Thanks for the feedback",
@@ -290,7 +283,7 @@ describe("feedbackService.replyFeedback", () => {
 
   it("denies replies from non-admin users", async () => {
     await expect(
-      feedbackService.replyFeedback(feedbackId, "Response", {
+      feedbackService.reply(feedbackId, "Response", {
         role: ROLES.DRIVER,
         driverId,
       }),

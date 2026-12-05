@@ -60,6 +60,29 @@ const lockTripScheduleResources = async ({ vehicleId, driverId }, session) => {
   }
 };
 
+/**
+ * Checks whether a vehicle or driver already has an overlapping scheduled trip within the target time window.
+ *
+ * @param {Object} params - Overlap check parameters.
+ * @param {string|null} [params.vehicleId] - Vehicle ID to check for schedule conflicts.
+ * @param {string|null} [params.driverId] - Driver ID to check for schedule conflicts.
+ * @param {Date} params.plannedStart - Planned start timestamp of the trip.
+ * @param {Date} params.plannedEnd - Planned end timestamp of the trip.
+ * @param {string|null} [params.excludeTripId=null] - Trip ID excluded from overlap matching (typically the trip being updated/assigned).
+ * @param {Object|null} [params.session=null] - Optional MongoDB session for transactional consistency.
+ *
+ * @returns {Promise<void>} Resolves when neither the vehicle nor the driver has a conflicting trip.
+ *
+ * @description
+ * Business Logic:
+ * - Queries `tripRepository.findOverlappingTrip` for active trips overlapping `[plannedStart, plannedEnd]`.
+ * - Differentiates whether the conflict is caused by the vehicle or the driver and raises a resource-specific error citing the conflicting `tripCode`.
+ *
+ * Side Effects:
+ * - None (read-only database query).
+ *
+ * @throws {ApiError} 400 - Vehicle or driver is already booked on an overlapping trip.
+ */
 const checkTripOverlap = async ({
   vehicleId,
   driverId,
@@ -100,6 +123,33 @@ const checkTripOverlap = async ({
   }
 };
 
+/**
+ * Assigns an initial driver and vehicle to a `PENDING_ASSIGNMENT` trip, transitioning it to `PLANNED` and updating pending orders.
+ *
+ * @param {string} tripId - ID of the trip awaiting fleet assignment.
+ * @param {Object} payload - Fleet assignment payload.
+ * @param {string} payload.driverId - ID of the driver to assign.
+ * @param {string} payload.vehicleId - ID of the vehicle to assign.
+ * @param {string} [payload.reason="Điều động tài xế và phương tiện"] - Reason recorded in the assignment log.
+ * @param {Object|null} [user=null] - Authenticated actor performing the assignment.
+ *
+ * @returns {Promise<{ trip: Object, assignment: Object }>} Updated `PLANNED` trip and created `tripAssignment` record.
+ *
+ * @description
+ * Business Logic:
+ * - Requires both `driverId` and `vehicleId`, verifies trip access, and requires current trip status to be `PENDING_ASSIGNMENT`.
+ * - Validates `changedBy` user (if present), verifies driver is `ACTIVE` with a non-expired license, verifies vehicle is neither `MAINTENANCE` nor `RETIRED`, and validates vehicle capacity for already-assigned trip orders.
+ * - Inside a MongoDB transaction (`session.withTransaction`), re-verifies the trip is still unassigned (`409` if changed), locks both vehicle and driver schedule resources (`409`), checks schedule overlap (`400`), re-validates vehicle capacity, records the assignment log, updates the trip to `PLANNED`, transitions pending `CREATED` orders to `DRIVER_ASSIGNED`, and logs `fleet_assigned` in `tripAuditLog`.
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction updating the `trip`, inserting `tripAssignment` and `tripAuditLog` records, bulk-updating `CREATED` orders to `DRIVER_ASSIGNED` with tracking logs, and acquiring schedule locks on driver/vehicle.
+ * - After commit, sends `tripNotificationService.notifyTripFleetAssigned` and (when orders transitioned) `orderNotificationService.notifyOrderStatusChangedBatch`.
+ *
+ * @throws {ApiError} 400 - Missing driver/vehicle, trip not `PENDING_ASSIGNMENT`, inactive driver or expired license, vehicle unavailable, schedule overlap, or capacity exceeded.
+ * @throws {ApiError} 403 - Actor lacks warehouse access to the trip.
+ * @throws {ApiError} 404 - Trip, actor user, driver, or vehicle not found.
+ * @throws {ApiError} 409 - Trip was concurrently modified/assigned, or vehicle/driver schedule lock failed.
+ */
 const assignFleet = async (
   tripId,
   { driverId, vehicleId, reason = "Điều động tài xế và phương tiện" },
@@ -251,6 +301,34 @@ const assignFleet = async (
   }
 };
 
+/**
+ * Reassigns the driver and/or vehicle of an existing `PLANNED` trip with schedule, capacity, and optimistic concurrency checks.
+ *
+ * @param {string} tripId - ID of the trip to reassign.
+ * @param {Object} payload - Reassignment payload.
+ * @param {string} [payload.newDriverId] - Optional replacement driver ID.
+ * @param {string} [payload.newVehicleId] - Optional replacement vehicle ID.
+ * @param {string} [payload.reason] - Reason recorded in the assignment log.
+ * @param {Object|null} [user=null] - Authenticated actor performing the reassignment.
+ *
+ * @returns {Promise<{ trip: Object, assignment: Object }>} Updated trip and created `tripAssignment` log.
+ *
+ * @description
+ * Business Logic:
+ * - Verifies trip access and blocks reassignment on `PENDING_ASSIGNMENT`, `IN_PROGRESS`, `COMPLETED`, or `CANCELLED` trips.
+ * - Requires at least one of `newDriverId` or `newVehicleId` to differ from the currently assigned resource (`400` if no effective change).
+ * - When changing driver, validates the new driver is `ACTIVE` with a valid license; when changing vehicle, validates the new vehicle is not `MAINTENANCE`/`RETIRED` and satisfies trip load capacity.
+ * - Inside a MongoDB transaction, compares the re-fetched trip snapshot (`vehicleId`, `driverId`, `warehouseId`, `plannedStart`, `plannedEnd`, `status`) against pre-transaction state (`409` if changed), locks schedule resources, checks schedule overlap, re-checks capacity for `newVehicle`, inserts `tripAssignment`, updates the trip, and records `reassigned` in `tripAuditLog`.
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction updating the `trip`, inserting `tripAssignment` and `tripAuditLog` records, and acquiring schedule locks on the effective driver/vehicle.
+ * - After commit, sends reassignment notifications to old/new drivers via `tripNotificationService.notifyTripReassigned`.
+ *
+ * @throws {ApiError} 400 - Trip status disallows reassignment, no reassignment parameter or effective change, inactive/expired driver, unavailable vehicle, schedule overlap, or vehicle capacity exceeded.
+ * @throws {ApiError} 403 - Actor lacks warehouse access to the trip.
+ * @throws {ApiError} 404 - Trip, actor user, new driver, or new vehicle not found.
+ * @throws {ApiError} 409 - Trip fields changed concurrently during reassignment, or vehicle/driver schedule lock failed.
+ */
 const reassign = async (
   tripId,
   { newDriverId, newVehicleId, reason },

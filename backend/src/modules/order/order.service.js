@@ -8,13 +8,10 @@ import {
 import { WALLET_TRANSACTION_STATUSES } from "../../constants/walletTransactionStatuses.js";
 import { ROLES } from "../../constants/roles.js";
 import { TRIP_TYPES } from "../../constants/tripTypes.js";
-import { TRIP_STATUSES } from "../../constants/tripStatuses.js";
 import {
   CANCELLABLE_ORDER_STATUSES,
   ORDER_STATUSES,
-  PICKUP_ASSIGNABLE_ORDER_STATUSES,
   SETTLEMENT_SENSITIVE_ORDER_FIELDS,
-  TRACKING_STATUS_TRANSITIONS,
 } from "../../constants/orderStatuses.js";
 import {
   ORDER_MESSAGES,
@@ -24,7 +21,6 @@ import { SERVICE_TYPES } from "../../constants/serviceTypes.js";
 import { SHIPPING_MODES } from "../../constants/shippingModes.js";
 import { PAYMENT_STATUSES } from "../../constants/paymentStatuses.js";
 import { PAYMENT_TERMS } from "../../constants/paymentTerms.js";
-import { CM3_PER_M3 } from "../../constants/pricingUnits.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import { generateCode } from "../../utils/generateCode.js";
@@ -63,6 +59,56 @@ const countAccessibleOrdersByWarehouse = async (orderIds, warehouseId) => {
 // ORDER SERVICES
 // ==========================================
 
+/**
+ * Creates a new shipping order with routing resolution, fee pricing, credit verification, and initial tracking log.
+ *
+ * @param {Object} payload - Order creation payload.
+ * @param {string} payload.customerId - ID of the customer placing the order.
+ * @param {string} payload.senderName - Sender contact name.
+ * @param {string} payload.senderPhone - Sender contact phone number.
+ * @param {string} payload.senderAddress - Pickup address text.
+ * @param {Object} [payload.pickupLocation] - Pickup GeoJSON/coordinate location.
+ * @param {string} payload.recipientName - Recipient contact name.
+ * @param {string} payload.recipientPhone - Recipient contact phone number.
+ * @param {string} payload.recipientAddress - Delivery address text.
+ * @param {Object} [payload.deliveryLocation] - Delivery GeoJSON/coordinate location.
+ * @param {string} payload.goodCategory - Goods category ID.
+ * @param {number} payload.weight - Unit weight of the package.
+ * @param {number} [payload.length] - Package length in cm.
+ * @param {number} [payload.width] - Package width in cm.
+ * @param {number} [payload.height] - Package height in cm.
+ * @param {number} payload.quantity - Number of items/packages.
+ * @param {number} [payload.codAmount=0] - Cash-on-delivery amount to collect from the recipient.
+ * @param {string} [payload.routeId] - Optional route ID (resolved/validated via `routingHelper`).
+ * @param {string} [payload.type=SERVICE_TYPES.STANDARD] - Service level (`STANDARD`, `EXPRESS`, etc.).
+ * @param {string} [payload.shippingMode=SHIPPING_MODES.CONSOLIDATED] - Shipping mode (`CONSOLIDATED` or `DIRECT`).
+ * @param {string} [payload.notes] - Optional order notes.
+ * @param {string} [payload.createdBy] - Optional user ID of the creator.
+ * @param {string|null} [payload.warehouseId=null] - Optional origin warehouse ID.
+ * @param {Object|null} [session=null] - Optional MongoDB session; starts an internal transaction when null.
+ * @param {Object|null} [user=null] - Optional authenticated actor used for routing/warehouse validation.
+ *
+ * @returns {Promise<Object>} Newly created order document in `CREATED` status.
+ *
+ * @description
+ * Business Logic:
+ * - Validates `createdBy` (if provided), `goodCategory`, and `customerId`, reading the customer's `defaultPaymentTerms` and `contractDiscountRate`.
+ * - Resolves origin/destination warehouses, route, shipping mode, and distances via `routingHelper.resolveOrderRouting`.
+ * - Generates a unique `ORD-` code with up to 5 retry attempts (`500` if exhausted).
+ * - Calculates package volume (`cm³`) and shipping fee via `pricingService.calculateFee`, applying contract discounts and verifying a non-negative finite fee.
+ * - For deferred payment terms (`paymentTerms !== IMMEDIATE`), verifies available customer credit via `customerCreditService.assertCreditAvailable`.
+ * - Sets `totalAmount = effectiveShippingFee + codAmount`, `status = CREATED`, and `paymentStatus = PENDING`.
+ *
+ * Side Effects:
+ * - Inside either the caller's `session` or an internal MongoDB transaction, inserts the `order` document and an initial `CREATED` `orderTrackingLog` entry.
+ * - Sends an order-created notification to the customer's user account via `notificationService.create` (errors are caught and logged via `logger.error`).
+ *
+ * @throws {ApiError} 400 - Missing `customerId` or invalid routing/pricing inputs.
+ * @throws {ApiError} 403 - Actor lacks access to the requested warehouse/route.
+ * @throws {ApiError} 404 - Creator user, goods category, customer, warehouse, or route not found.
+ * @throws {ApiError} 409 - Customer lacks approved credit limit or available credit for deferred payment terms.
+ * @throws {ApiError} 500 - Failed to generate a unique order code after 5 attempts, or pricing returned an invalid shipping fee.
+ */
 const create = async (
   {
     customerId,
@@ -363,6 +409,36 @@ const getByCode = async (orderCode, user = null) => {
   return validatedOrder;
 };
 
+/**
+ * Updates an order while enforcing role restrictions, terminal-status locks, COD financial locks, and route/warehouse integrity.
+ *
+ * @param {Object} params - Update parameters.
+ * @param {string} params.orderId - ID of the order to update.
+ * @param {Object} params.updateData - Partial order fields to update.
+ * @param {Object|null} [params.session=null] - Optional MongoDB session (suppresses status-change notification when present).
+ * @param {Object} [params.conditions={}] - Additional MongoDB precondition filters merged into the update query.
+ * @param {Object|null} [params.user=null] - Authenticated actor used for access checks and notifications.
+ *
+ * @returns {Promise<Object|null>} Updated order document.
+ *
+ * @description
+ * Business Logic:
+ * - Loads the order with ownership and warehouse checks via `getById`.
+ * - Blocks `DISPATCHER` actors from modifying `warehouseId`, and blocks direct `tripId` edits (must go through trip assignment).
+ * - Prevents modifying core shipment fields (`goodCategory`, `weight`, `volume`, `quantity`, `routeId`, `tripId`, addresses, `type`) once the order is `DELIVERED`, `RETURNED`, or `CANCELLED`.
+ * - Enforces COD financial locks: `codAmount` cannot change after COD collection/remittance, `customerId` cannot change after COD collection/settlement, and `SETTLEMENT_SENSITIVE_ORDER_FIELDS` cannot change once `codSettled` is true.
+ * - Validates referenced `warehouseId`, `customerId`, `goodCategory`, `routeId`, and consistency between assigned `trip` (route for `TRANSFER`, warehouse alignment).
+ * - Recomputes `totalAmount = shippingFee + codAmount` and applies atomic DB preconditions for financial locks (`409` on concurrent COD collection/settlement).
+ *
+ * Side Effects:
+ * - Updates the order document in the database (within `session` if provided).
+ * - When outside a `session` and `updateData.status` changed the order status, dispatches `orderNotificationService.notifyOrderStatusChanged`.
+ *
+ * @throws {ApiError} 400 - Direct `tripId` change attempted, core fields modified on terminal status, or route/warehouse mismatches the assigned trip.
+ * @throws {ApiError} 403 - Actor lacks access to the order, or `DISPATCHER` attempts to change `warehouseId`.
+ * @throws {ApiError} 404 - Order, warehouse, customer, goods category, route, or trip not found.
+ * @throws {ApiError} 409 - COD amount, customer, or settlement-sensitive financial fields are locked or changed concurrently.
+ */
 const updateById = async ({
   orderId,
   updateData,
@@ -573,6 +649,40 @@ const recordFailureAttempt = ({
   );
 };
 
+/**
+ * Marks an in-transit order as `DELIVERED`, records POD and COD collection, updates customer spend, and notifies the customer.
+ *
+ * @param {Object} payload - Delivery completion payload.
+ * @param {string} payload.orderId - ID of the order being delivered.
+ * @param {string} [payload.tripId] - Optional trip ID (must match the order's assigned trip if provided).
+ * @param {number} [payload.latitude] - Optional delivery GPS latitude.
+ * @param {number} [payload.longitude] - Optional delivery GPS longitude.
+ * @param {string} [payload.address] - Optional delivery location address.
+ * @param {string} [payload.notes="Delivered successfully"] - Delivery notes.
+ * @param {string|null} [payload.podImageUrl=null] - Proof-of-delivery image URL.
+ * @param {string|null} [payload.recipientReceivedName=null] - Name of the person who received the package.
+ * @param {number} [payload.codCollectedAmount] - COD amount collected on delivery (required and must equal `order.codAmount` when uncollected COD > 0).
+ * @param {string} [payload.deliveredBy] - User ID recording the delivery.
+ * @param {Object|null} [payload.user=null] - Authenticated actor used for order/trip access and driver assignment checks.
+ *
+ * @returns {Promise<{ order: Object, trackingLog: Object }>} Updated delivered order and created `DELIVERED` tracking log.
+ *
+ * @description
+ * Business Logic:
+ * - Verifies order access and requires the order to be in a deliverable status (`DELIVERY_SCHEDULED`, `TRANSPORTING`, `OUT_FOR_DELIVERY`, or `PICKED_UP`).
+ * - Validates `deliveredBy` user, `tripId` match, and that a `DRIVER` actor is assigned to the order's trip.
+ * - When `order.codAmount > 0` and not already fully collected, requires `codCollectedAmount` to be provided and strictly equal to `order.codAmount`.
+ * - Inside a MongoDB transaction, applies an optimistic conditional update (`status` deliverable, `deletedAt: null`, matching `tripId`) to prevent concurrent delivery/reassignment (`409`).
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction that updates the order (`status: DELIVERED`, `deliveredAt`, POD, COD collection fields), increments customer `totalSpent` and updates `lastPurchaseDate`, and inserts a `DELIVERED` `orderTrackingLog`.
+ * - After commit, sends both a delivery-success notification and a feedback-request notification to the customer via `notificationService.createMany` (errors caught and logged via `logger.error`).
+ *
+ * @throws {ApiError} 400 - Order is not in a deliverable status, `tripId` mismatches assigned trip, or COD collected amount is missing/invalid.
+ * @throws {ApiError} 403 - Actor lacks access, or `DRIVER` is not assigned to the order's trip.
+ * @throws {ApiError} 404 - Order, `deliveredBy` user, or assigned trip not found.
+ * @throws {ApiError} 409 - Order status or trip assignment changed concurrently before delivery update applied.
+ */
 const markAsDelivered = async ({
   orderId,
   tripId,
@@ -765,6 +875,27 @@ const getRefundableShippingFee = (order) => {
   return Math.max(0, Math.min(paidAmount, Number(order.shippingFee || 0)));
 };
 
+/**
+ * Refunds a wallet-paid shipping fee back to the customer's wallet balance and records a credit transaction.
+ *
+ * @param {Object} order - Order document containing `_id`, `orderCode`, and `customerId`.
+ * @param {number} amount - Refund amount to credit (no-ops when `<= 0`).
+ * @param {Object} session - Active MongoDB transaction session.
+ * @param {string} reason - Short Vietnamese reason appended to the wallet transaction note (e.g., `"hủy đơn"`, `"xóa đơn hàng"`).
+ *
+ * @returns {Promise<void>} Resolves once the wallet balance is credited and the transaction is recorded.
+ *
+ * @description
+ * Business Logic:
+ * - Exits early if `amount <= 0`.
+ * - Loads the customer within `session`, computes `balanceBefore` and `balanceAfter = balanceBefore + amount`, increments `walletBalance`, and logs a `REFUND` `CREDIT` transaction with `SUCCESS` status.
+ *
+ * Side Effects:
+ * - Increments `customer.walletBalance` and inserts a `walletTransaction` record in the database within `session`.
+ *
+ * @throws {ApiError} 404 - Customer not found.
+ * @throws {ApiError} 409 - Customer financial state update failed concurrently.
+ */
 const refundShippingFeeToWallet = async (order, amount, session, reason) => {
   if (amount <= 0) {
     return;
@@ -808,6 +939,32 @@ const refundShippingFeeToWallet = async (order, amount, session, reason) => {
   );
 };
 
+/**
+ * Cancels an eligible order, refunds any wallet-paid shipping fee, syncs trip count, and notifies stakeholders.
+ *
+ * @param {Object} payload - Order cancellation payload.
+ * @param {string} payload.orderId - ID of the order to cancel.
+ * @param {string} [payload.reason] - Cancellation reason stored in notes and notifications.
+ * @param {string} [payload.cancelledBy] - Optional user ID of the actor cancelling the order.
+ * @param {Object|null} [payload.user=null] - Authenticated actor used for access checks and notifications.
+ *
+ * @returns {Promise<{ order: Object, trackingLog: Object }>} Updated cancelled order and created `CANCELLED` tracking log.
+ *
+ * @description
+ * Business Logic:
+ * - Verifies order access, ensures `order.status` is in `CANCELLABLE_ORDER_STATUSES`, and validates `cancelledBy` user if provided.
+ * - Calculates any refundable wallet-paid shipping fee via `getRefundableShippingFee`.
+ * - Inside a MongoDB transaction, conditionally transitions the order to `CANCELLED` and clears `tripId` (guarded by `CANCELLABLE_ORDER_STATUSES` and `deletedAt: null`), refunds the shipping fee to the customer wallet, resets `shippingFeePaid`/`shippingFeePaidAmount` if refunded, logs a `CANCELLED` tracking entry, and syncs the previous trip's `totalOrder`.
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction updating the order, crediting the customer's wallet & recording a `REFUND` wallet transaction (when applicable), creating an `orderTrackingLog`, and updating the assigned trip's `totalOrder`.
+ * - After commit, sends an order status change notification via `orderNotificationService.notifyOrderStatusChanged`.
+ *
+ * @throws {ApiError} 400 - Order status is not cancellable.
+ * @throws {ApiError} 403 - Actor lacks access to the order.
+ * @throws {ApiError} 404 - Order, `cancelledBy` user, or customer (during refund) not found.
+ * @throws {ApiError} 409 - Order status/state or customer financial state changed concurrently.
+ */
 const cancelOrder = async ({ orderId, reason, cancelledBy, user = null }) => {
   const order = await getById(orderId, true, user);
 
@@ -893,6 +1050,31 @@ const cancelOrder = async ({ orderId, reason, cancelledBy, user = null }) => {
   }
 };
 
+/**
+ * Soft-deletes a `CREATED` order, syncs its trip order count if assigned, and refunds any wallet-paid shipping fee.
+ *
+ * @param {Object} params - Soft-delete parameters.
+ * @param {string} params.orderId - ID of the order to soft-delete.
+ * @param {Object|null} [params.session=null] - Optional MongoDB session; starts an internal transaction when null.
+ * @param {Object|null} [params.user=null] - Authenticated actor used for order access checks.
+ *
+ * @returns {Promise<Object>} Soft-deleted order document with `deletedAt` set.
+ *
+ * @description
+ * Business Logic:
+ * - Loads the order with access checks and permits deletion only when `order.status === CREATED`.
+ * - Computes any refundable wallet-paid shipping fee via `getRefundableShippingFee`.
+ * - Uses a conditional update requiring `status: CREATED` and `deletedAt: null` (`409` if changed concurrently), sets `deletedAt`, and resets `shippingFeePaid`/`shippingFeePaidAmount` when a refund applies.
+ * - Syncs `totalOrder` on the assigned trip (if any) and refunds the shipping fee to the customer's wallet within the same transaction.
+ *
+ * Side Effects:
+ * - Inside either `session` or an internal MongoDB transaction, soft-deletes the order, updates `trip.totalOrder` (if assigned), credits `customer.walletBalance`, and inserts a `REFUND` wallet transaction (when applicable).
+ *
+ * @throws {ApiError} 400 - Order is not in `CREATED` status.
+ * @throws {ApiError} 403 - Actor lacks access to the order.
+ * @throws {ApiError} 404 - Order or customer (during refund) not found.
+ * @throws {ApiError} 409 - Order status/deletion state or customer financial state changed concurrently.
+ */
 const deleteById = async ({ orderId, session = null, user = null }) => {
   const order = await getById(orderId, true, user, session);
 
@@ -1029,6 +1211,29 @@ const getBillableOrdersForInvoice = async ({
   });
 };
 
+/**
+ * Allocates an invoice's paid amount across its linked orders in deterministic FIFO order and updates each order's payment status.
+ *
+ * @param {Object} payload - Invoice payment allocation payload.
+ * @param {Array<string>} [payload.orderIds=[]] - IDs of orders linked to the invoice.
+ * @param {number} [payload.paidAmount=0] - Cumulative amount paid on the invoice to distribute across orders.
+ * @param {string|null} [payload.paymentMethod=null] - Optional payment method to record on each order.
+ * @param {Date} [payload.paymentTime=new Date()] - Optional payment timestamp to record on each order.
+ * @param {Object|null} [payload.session=null] - Optional MongoDB session for running inside the payment transaction.
+ *
+ * @returns {Promise<number>} Number of orders updated with allocated payment amounts.
+ *
+ * @description
+ * Business Logic:
+ * - Fetches all orders for `orderIds` and sorts them deterministically by `createdAt` ascending, breaking ties by `_id` string order.
+ * - Distributes `paidAmount` sequentially (`allocation = Math.min(order.shippingFee, remainingPaidAmount)`), marking each order `shippingFeePaid: true` and `paymentStatus: COMPLETED` once fully covered (or `PENDING` otherwise).
+ * - Applies all updates in a single `bulkWrite` and verifies every order matched (`409` on mismatch).
+ *
+ * Side Effects:
+ * - Bulk-updates `shippingFeePaidAmount`, `shippingFeePaid`, `paymentStatus`, and optional `paymentMethod`/`paymentTime` on linked orders in the database (within `session` if provided).
+ *
+ * @throws {ApiError} 409 - One or more orders failed to match during bulk payment allocation.
+ */
 const applyInvoicePayment = async ({
   orderIds = [],
   paidAmount = 0,

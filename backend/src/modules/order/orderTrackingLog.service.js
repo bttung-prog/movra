@@ -31,6 +31,46 @@ const ensureOrderAccess = async (
   return validatedOrder;
 };
 
+/**
+ * Appends an order tracking log and atomically transitions the order's status with transition and concurrency guards.
+ *
+ * @param {Object} payload - Tracking log creation payload.
+ * @param {string} payload.orderId - ID of the order being tracked.
+ * @param {string} [payload.tripId] - Optional trip ID (when provided, must match the order's currently assigned trip).
+ * @param {string} payload.status - Target order status to record in the tracking log and apply to the order.
+ * @param {number} [payload.latitude] - Optional GPS latitude.
+ * @param {number} [payload.longitude] - Optional GPS longitude.
+ * @param {string} [payload.address] - Optional location address.
+ * @param {string} [payload.notes] - Optional tracking notes.
+ * @param {string} [payload.changedBy] - Optional user ID of the actor making the status change.
+ * @param {string} [payload.warehouseId] - Optional warehouse ID to update on the order.
+ * @param {string} [payload.expectedStatus] - Optional optimistic precondition for the order's current status.
+ * @param {string} [payload.expectedWarehouseId] - Optional optimistic precondition for the order's current warehouse.
+ * @param {Object|null} [payload.session=null] - Optional MongoDB session; when omitted, an internal transaction is started and committed.
+ * @param {Object|null} [payload.user=null] - Optional authenticated actor; when present, user-facing transition guards are enforced.
+ * @param {boolean} [payload.allowPickupConfirmation=false] - Allows user-initiated transition to `PICKED_UP` (set by `confirmPickup`).
+ * @param {boolean} [payload.clearTrip=false] - When true, clears `tripId` (`null`) on the order during the update.
+ * @param {string|null} [payload.notificationEvent=null] - Optional custom notification event key (e.g., `"PICKUP_FAILED"`).
+ *
+ * @returns {Promise<Object>} Newly created `orderTrackingLog` document.
+ *
+ * @description
+ * Business Logic:
+ * - Verifies order existence and actor access via `ensureOrderAccess`, and validates optional `expectedStatus` and `expectedWarehouseId` preconditions (`409` if stale).
+ * - When called with `user`, blocks direct `STORED` transitions (must use warehouse receipt), blocks direct `PICKED_UP` without `allowPickupConfirmation`, and validates status changes against `TRACKING_STATUS_TRANSITIONS`.
+ * - Rejects if `tripId` does not match the order's assigned trip; validates `changedBy` user and `tripId` existence when provided.
+ * - On `PICKED_UP`, sets `pickedUpAt` (if unset) and resets `deliveryAttempts` to `0`; clears `tripId` if `clearTrip` is true.
+ * - Guards the order update with current `status`, `deletedAt: null`, optional `expectedWarehouseId`, and `assignedTripId` (`409` on concurrent change).
+ *
+ * Side Effects:
+ * - Inside either the caller's `session` or an internal MongoDB transaction, inserts an `orderTrackingLog` document and updates the order's `status` (plus optional `warehouseId`, `pickedUpAt`, `deliveryAttempts`, `tripId`).
+ * - When managing an internal transaction, sends an order status change notification via `orderNotificationService.notifyOrderStatusChanged` after commit.
+ *
+ * @throws {ApiError} 400 - Direct `STORED`/`PICKED_UP` transition not allowed, `tripId` mismatches assigned trip, or invalid status transition.
+ * @throws {ApiError} 403 - Actor lacks ownership or warehouse access to the order/trip.
+ * @throws {ApiError} 404 - Order, `changedBy` user, or `tripId` not found.
+ * @throws {ApiError} 409 - Order status, warehouse, or trip assignment changed concurrently.
+ */
 const create = async ({
   orderId,
   tripId,
@@ -186,6 +226,34 @@ const create = async ({
   }
 };
 
+/**
+ * Confirms the pickup outcome (`PICKED_UP` or `FAILED`) for an order on an in-progress pickup or direct trip.
+ *
+ * @param {Object} payload - Pickup confirmation payload.
+ * @param {string} payload.orderId - ID of the order being picked up.
+ * @param {string} payload.outcome - Pickup result (`ORDER_STATUSES.PICKED_UP` or `ORDER_STATUSES.FAILED`).
+ * @param {string} [payload.notes=""] - Optional driver notes (prefixed on pickup failure).
+ * @param {string} payload.changedBy - User ID recording the pickup confirmation.
+ * @param {Object} payload.user - Authenticated actor performing confirmation.
+ * @param {Object|null} [payload.session=null] - Optional MongoDB session forwarded to `create`.
+ *
+ * @returns {Promise<Object>} Newly created `orderTrackingLog` document returned by `create`.
+ *
+ * @description
+ * Business Logic:
+ * - Verifies order existence and actor access via `ensureOrderAccess`.
+ * - Requires the order to belong to a `PICKUP` or `DIRECT` trip whose status is `IN_PROGRESS`, and requires the order status to be `DRIVER_ASSIGNED` or `PICKUP_SCHEDULED`.
+ * - Transitions status to `PICKED_UP` (with `allowPickupConfirmation: true`) on success, or keeps `order.status` unchanged with `"PICKUP_FAILED"` notification event and prefixed failure notes on failure.
+ * - Delegates atomic tracking-log creation, order update, and notification to `create`.
+ *
+ * Side Effects:
+ * - Creates an `orderTrackingLog` entry, updates the order (`status`, `pickedUpAt`, `deliveryAttempts` on `PICKED_UP`), and dispatches status/pickup-failed notifications (when `session` is null) via `create`.
+ *
+ * @throws {ApiError} 400 - Order is not on a `PICKUP`/`DIRECT` trip, trip is not `IN_PROGRESS`, or order status is not pickup-ready.
+ * @throws {ApiError} 403 - Actor lacks access to the order or trip.
+ * @throws {ApiError} 404 - Order, trip, or `changedBy` user not found.
+ * @throws {ApiError} 409 - Order state changed concurrently before pickup confirmation applied.
+ */
 const confirmPickup = async ({
   orderId,
   outcome,

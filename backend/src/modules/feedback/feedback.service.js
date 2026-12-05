@@ -13,7 +13,36 @@ import driverService from "../driver/driver.service.js";
 import feedbackRepository from "./feedback.repository.js";
 import feedbackNotificationService from "./feedbackNotification.service.js";
 
-const createFeedback = async (payload, actor) => {
+/**
+ * Creates a customer feedback record for a delivered order and updates related order and driver metrics.
+ *
+ * @param {Object} payload - Feedback submission payload.
+ * @param {string} payload.orderId - ID of the delivered order being reviewed.
+ * @param {number} payload.rating - Rating score submitted by the customer.
+ * @param {Array<string>} [payload.tags=[]] - Optional feedback tags.
+ * @param {string} [payload.comment=""] - Optional review comment.
+ * @param {Object} actor - Authenticated customer submitting the feedback (`role`, `customerId`, `userId`).
+ *
+ * @returns {Promise<Object>} Newly created feedback document.
+ *
+ * @description
+ * Business Logic:
+ * - Allows only actors with the `CUSTOMER` role to create feedback.
+ * - Loads the order and verifies that its status is `delivered`, `isFeedbacked` is false, and it belongs to `actor.customerId`.
+ * - Resolves `tripId` and `warehouseId` from the order, and fetches the trip (if present) to determine `driverId`.
+ * - Re-checks for existing feedback by `orderId` inside a MongoDB transaction to prevent duplicate submissions under concurrency.
+ * - If a `driverId` is linked, aggregates updated driver review stats (`averageRating`, `totalReviews`) within the transaction.
+ * - Catches and logs notification dispatch errors so notification failures do not roll back or fail the request.
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction that inserts a `feedback` document, marks the order as feedbacked (`orderService.markOrderAsFeedbacked`), and updates the driver's `rating` and `totalReviews` (`driverService.updateById`) when applicable.
+ * - Sends feedback creation notifications via `feedbackNotificationService.notifyFeedbackCreated` after commit (logs errors on failure).
+ *
+ * @throws {ApiError} 400 - Order is not in `delivered` status or feedback already exists for the order.
+ * @throws {ApiError} 403 - Actor is not a `CUSTOMER` or does not own the order.
+ * @throws {ApiError} 404 - Order, linked trip, or driver not found.
+ */
+const create = async (payload, actor) => {
   const { orderId, rating, tags = [], comment = "" } = payload;
 
   if (actor.role !== ROLES.CUSTOMER) {
@@ -112,7 +141,28 @@ const createFeedback = async (payload, actor) => {
   }
 };
 
-const replyFeedback = async (feedbackId, responseText, actor) => {
+/**
+ * Saves an administrative response to an existing customer feedback record.
+ *
+ * @param {string} feedbackId - ID of the feedback to reply to.
+ * @param {string} responseText - Response message to store in `driverResponse`.
+ * @param {Object} actor - Authenticated user submitting the reply (`role`, `userId`, etc.).
+ *
+ * @returns {Promise<Object>} Updated feedback document with the recorded response.
+ *
+ * @description
+ * Business Logic:
+ * - Restricts replying to actors with the `ADMIN` role.
+ * - Verifies that the feedback record exists before saving the reply.
+ *
+ * Side Effects:
+ * - Updates the feedback's `driverResponse` field in the database.
+ * - Sends a feedback reply notification via `feedbackNotificationService.notifyFeedbackReplied`.
+ *
+ * @throws {ApiError} 403 - Actor does not have the `ADMIN` role.
+ * @throws {ApiError} 404 - Feedback not found.
+ */
+const reply = async (feedbackId, responseText, actor) => {
   if (actor?.role !== ROLES.ADMIN) {
     throw new ApiError(403, FEEDBACK_MESSAGES.REPLY_ACCESS_DENIED);
   }
@@ -276,8 +326,8 @@ const getByOrderId = async (orderId, user = null) => {
 };
 
 export default {
-  createFeedback,
-  replyFeedback,
+  create,
+  reply,
   getAll,
   getById,
   getByOrderId,

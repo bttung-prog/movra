@@ -41,7 +41,42 @@ const validateReceipt = (receipt) => {
 };
 
 /**
- * @param {string} warehouseId - ID of the receiving warehouse.
+ * Creates a completed warehouse goods-receipt record for a picked-up or transferring order, adds it to inventory, and updates order status to `stored`.
+ *
+ * @param {Object} payload - Goods-receipt creation payload.
+ * @param {string} payload.orderId - ID of the order being received into the warehouse.
+ * @param {string} [payload.goodsCategoryId] - Optional goods category ID validated against the order's `goodCategory`.
+ * @param {string} payload.warehouseId - ID of the receiving warehouse.
+ * @param {string} payload.receivedBy - User ID of the staff member receiving the goods.
+ * @param {number} payload.quantity - Received quantity (must match `order.quantity` when set).
+ * @param {string} [payload.condition=INVENTORY_CONDITIONS.GOOD] - Initial condition of the received goods.
+ * @param {string} [payload.location="RECEIVING_AREA"] - Initial warehouse storage location for inventory.
+ * @param {Date|string} [payload.receivedAt] - Receipt timestamp (defaults to current timestamp).
+ * @param {string} [payload.note=""] - Optional receipt note.
+ * @param {Object|null} [currentUser=null] - Authenticated actor used for `WAREHOUSE_STAFF` scoping and notifications.
+ * @param {Object|null} [session=null] - Optional MongoDB session; starts an internal transaction when null.
+ *
+ * @returns {Promise<Object>} Newly created and populated goods-receipt document in `COMPLETED` status.
+ *
+ * @description
+ * Business Logic:
+ * - Restricts `WAREHOUSE_STAFF` actors to their assigned `warehouseId`.
+ * - Validates the order is not `DIRECT` shipping mode and is in `PICKED_UP` or `TRANSPORTING` status.
+ * - For `TRANSPORTING` orders, rejects receiving back into the same warehouse and verifies `warehouseId` matches the expected destination warehouse (from order or route).
+ * - Validates `quantity`, `goodsCategoryId`, `receivedBy`, active `warehouse`, and ensures the order is not already `IN_STOCK` in the same or another warehouse.
+ * - Generates a unique `RC-` receipt code with up to 5 retry attempts (`500` if exhausted).
+ * - Inside a MongoDB transaction (internal or caller-provided), records `previousWarehouseId`/`previousOrderStatus`, creates `COMPLETED` receipt and `IN_STOCK` inventory, transitions order to `stored` with `clearTrip: true` and optimistic guards (`expectedStatus`, `expectedWarehouseId`), and syncs the previous trip's `totalOrder`.
+ * - Maps MongoDB duplicate-key errors (`code === 11000`) to `409`.
+ *
+ * Side Effects:
+ * - Inserts a `receipt` document, inserts an `IN_STOCK` `inventory` record, creates an `orderTrackingLog` (moving order to `stored`, updating `warehouseId`, clearing `tripId`), and syncs `trip.totalOrder` within the transaction.
+ * - When managing an internal transaction, dispatches `orderNotificationService.notifyWarehouseHandoff` and `warehouseNotificationService.notifyReceiptCreated` via `Promise.allSettled` after commit.
+ *
+ * @throws {ApiError} 400 - `DIRECT` order, invalid order status, same-warehouse transfer, destination warehouse mismatch, quantity/category mismatch, missing category or `receivedBy`, or order already in stock.
+ * @throws {ApiError} 403 - `WAREHOUSE_STAFF` actor is unassigned or does not belong to `warehouseId`.
+ * @throws {ApiError} 404 - Order, `receivedBy` user, goods category, or warehouse not found.
+ * @throws {ApiError} 409 - Order status/warehouse changed concurrently or duplicate-key conflict while processing receipt.
+ * @throws {ApiError} 500 - Failed to generate a unique receipt code after 5 attempts.
  */
 const create = async (
   {
@@ -261,6 +296,38 @@ const create = async (
   }
 };
 
+/**
+ * Retrieves a paginated list of goods-receipt records with dynamic filtering, sorting, and warehouse-staff scoping.
+ *
+ * @param {Object} [query={}] - Query, filter, pagination, and sort parameters.
+ * @param {number|string} [query.page=1] - Page number.
+ * @param {number|string} [query.limit=10] - Items per page.
+ * @param {string} [query.receiptCode] - Partial receipt code matched via escaped case-insensitive regex.
+ * @param {string} [query.warehouseId] - Warehouse ID filter (overridden for `WAREHOUSE_STAFF`).
+ * @param {string} [query.orderId] - Filter by order ID.
+ * @param {string} [query.goodsCategoryId] - Filter by goods category ID.
+ * @param {string} [query.receivedBy] - Filter by receiving user ID.
+ * @param {string} [query.status] - Filter by receipt status.
+ * @param {string} [query.condition] - Filter by goods condition.
+ * @param {string|Date} [query.fromDate] - Inclusive start date (UTC `00:00:00.000`) for `receivedAt`.
+ * @param {string|Date} [query.toDate] - Inclusive end date (UTC `23:59:59.999`) for `receivedAt`.
+ * @param {string} [query.sortBy] - Field name to sort by (defaults to `createdAt` descending).
+ * @param {string} [query.sortOrder] - Sort direction (`"asc"` for ascending, descending otherwise).
+ * @param {Object|null} [currentUser=null] - Authenticated user used to enforce `WAREHOUSE_STAFF` scoping.
+ *
+ * @returns {Promise<{ data: Array<Object>, pagination: { page: number, limit: number, total: number, totalPages: number } }>} Paginated goods-receipt list and metadata.
+ *
+ * @description
+ * Business Logic:
+ * - Forces `filter.warehouseId = currentUser.warehouseId` for `WAREHOUSE_STAFF` actors and rejects staff without an assigned warehouse.
+ * - Builds optional filters including escaped regex `receiptCode` search and full-UTC-day date range on `receivedAt`.
+ * - Queries receipt records and total count in parallel.
+ *
+ * Side Effects:
+ * - None (read-only database queries).
+ *
+ * @throws {ApiError} 403 - `WAREHOUSE_STAFF` actor has no assigned `warehouseId`.
+ */
 const getAll = async (query = {}, currentUser = null) => {
   const page = parseInt(query.page, 10) || 1;
   const limit = parseInt(query.limit, 10) || 10;
@@ -379,6 +446,33 @@ const getByOrderId = async (orderId, currentUser = null) => {
   return receipt;
 };
 
+/**
+ * Cancels a goods-receipt record, removes its `IN_STOCK` inventory entry, and restores the order's previous status and warehouse.
+ *
+ * @param {string} receiptId - ID of the goods-receipt record to cancel.
+ * @param {Object} [payload={}] - Optional cancellation payload.
+ * @param {string} [payload.note] - Optional updated note saved on the cancelled receipt (keeps existing note if omitted).
+ * @param {Object|null} [currentUser=null] - Authenticated user requesting cancellation.
+ *
+ * @returns {Promise<Object>} Updated goods-receipt document in `CANCELLED` status.
+ *
+ * @description
+ * Business Logic:
+ * - Loads the receipt via `getById` (checking warehouse access) and rejects if already `CANCELLED`.
+ * - For `WAREHOUSE_STAFF` actors, requires the user to belong to the receipt's warehouse AND be the original `receivedBy` user.
+ * - Inside a MongoDB transaction, atomically cancels the receipt (`cancelAtomic` -> `409` on concurrent change) and soft-deletes the corresponding `IN_STOCK` inventory (`400` if no longer in stock).
+ * - Resolves `restoredStatus` from `existingReceipt.previousOrderStatus`, falling back to the most recent non-`stored` order tracking log (`409` if none exists).
+ * - Appends an `orderTrackingLog` reverting the order to `restoredStatus` and `previousWarehouseId` with optimistic `expectedStatus: "stored"` and `expectedWarehouseId`.
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction updating the receipt to `CANCELLED`, soft-deleting the `IN_STOCK` inventory record, and creating an `orderTrackingLog` reverting the order's status and warehouse.
+ * - After commit, dispatches `warehouseNotificationService.notifyReceiptCancelled`.
+ *
+ * @throws {ApiError} 400 - Receipt is already `CANCELLED` or inventory is no longer `IN_STOCK`.
+ * @throws {ApiError} 403 - Actor lacks warehouse access, or `WAREHOUSE_STAFF` is not the original receiver in the same warehouse.
+ * @throws {ApiError} 404 - Receipt, warehouse, or order not found.
+ * @throws {ApiError} 409 - Receipt was concurrently modified, previous order status cannot be determined, or order state/warehouse changed concurrently.
+ */
 const cancel = async (receiptId, { note } = {}, currentUser = null) => {
   const existingReceipt = await getById(receiptId, currentUser);
 
@@ -491,6 +585,30 @@ const cancel = async (receiptId, { note } = {}, currentUser = null) => {
   }
 };
 
+/**
+ * Updates editable fields (`note`, `condition`) on an active goods-receipt record, or delegates to `cancel` when status is set to `CANCELLED`.
+ *
+ * @param {string} receiptId - ID of the goods-receipt record to update.
+ * @param {Object} updateData - Requested updates (`note`, `condition`, or `status: CANCELLED`).
+ * @param {Object|null} [currentUser=null] - Authenticated actor performing the update.
+ *
+ * @returns {Promise<Object>} Updated goods-receipt document.
+ *
+ * @description
+ * Business Logic:
+ * - Loads the receipt via `getById`, rejects updates on already-`CANCELLED` receipts, and delegates to `cancel` if `updateData.status === RECEIPT_STATUSES.CANCELLED`.
+ * - Whitelists only `note` and `condition` for direct edits.
+ * - Inside a MongoDB transaction, updates the receipt and, when `condition` is changed for a linked order, verifies the inventory record is still `IN_STOCK` before syncing its condition via `inventoryService.updateConditionById`.
+ * - Sends a condition-updated notification only if `condition` was updated and differs from `existingReceipt.condition`.
+ *
+ * Side Effects:
+ * - Runs a MongoDB transaction updating the `receipt` document and (when `condition` is supplied) updating the `inventory` record's condition.
+ * - After commit, sends `warehouseNotificationService.notifyReceiptConditionUpdated` when the goods condition changed.
+ *
+ * @throws {ApiError} 400 - Receipt is already `CANCELLED` or inventory is no longer `IN_STOCK` when modifying `condition`.
+ * @throws {ApiError} 403 - Actor lacks access to the receipt's warehouse.
+ * @throws {ApiError} 404 - Receipt or warehouse not found.
+ */
 const updateById = async (receiptId, updateData, currentUser = null) => {
   const existingReceipt = await getById(receiptId, currentUser);
 

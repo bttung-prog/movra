@@ -12,9 +12,21 @@ const toNonNegativeNumber = (value) => {
 };
 
 /**
- * Builds the customer's committed credit usage from an already-loaded
- * customer document. Callers must validate/pass a customer document
- * (for example via assertCreditAvailable or customerService.getById).
+ * Builds a snapshot of a customer's committed credit usage and remaining available credit.
+ *
+ * @param {Object} customer - Already-loaded customer document containing `_id` and `creditLimit` (callers must validate/load it first, e.g., via `assertCreditAvailable` or `customerService.getById`).
+ *
+ * @returns {Promise<{ creditLimit: number, invoicedDebt: number, unbilledCommitment: number, totalDebt: number, availableCredit: number }>} Customer credit utilization snapshot.
+ *
+ * @description
+ * Business Logic:
+ * - Normalizes `customer.creditLimit` to a non-negative finite number.
+ * - Retrieves active invoiced order IDs for the customer so orders already billed are excluded from unbilled calculations (preventing double-counting).
+ * - Queries outstanding invoiced debt (`invoicedDebt`) and unbilled shipping fee commitments (`unbilledCommitment`) in parallel.
+ * - Normalizes both debt figures, computes `totalDebt = invoicedDebt + unbilledCommitment`, and clamps `availableCredit` at a minimum of `0`.
+ *
+ * Side Effects:
+ * - None (read-only database queries).
  */
 const getCreditSnapshot = async (customer) => {
   const customerId = customer._id;
@@ -44,6 +56,28 @@ const getCreditSnapshot = async (customer) => {
   };
 };
 
+/**
+ * Validates whether a customer has sufficient available credit to cover an additional deferred-payment charge.
+ *
+ * @param {Object} [options={}] - Credit availability check parameters.
+ * @param {Object} [options.customer] - Loaded customer document containing `_id` and `creditLimit`.
+ * @param {string} [options.paymentTerms=PAYMENT_TERMS.IMMEDIATE] - Payment terms applied to the transaction.
+ * @param {number} [options.additionalAmount=0] - Additional amount to test against available credit.
+ *
+ * @returns {Promise<{ creditLimit: number, invoicedDebt: number, unbilledCommitment: number, totalDebt: number, availableCredit: number }|null>} Credit snapshot if validation ran and passed, or `null` when skipped (`IMMEDIATE` terms or non-positive amount).
+ *
+ * @description
+ * Business Logic:
+ * - Bypasses credit checks and returns `null` when `paymentTerms` is `IMMEDIATE` or normalized `additionalAmount` is `0`.
+ * - Verifies that the customer document exists and has a positive approved `creditLimit`.
+ * - Computes current credit usage via `getCreditSnapshot` and ensures `totalDebt + amount <= creditLimit`.
+ *
+ * Side Effects:
+ * - None (read-only database queries via `getCreditSnapshot`).
+ *
+ * @throws {ApiError} 404 - Customer document is missing or lacks `_id`.
+ * @throws {ApiError} 409 - Customer does not have an approved credit limit (`creditLimit <= 0`), or adding `additionalAmount` would exceed `creditLimit`.
+ */
 const assertCreditAvailable = async ({
   customer,
   paymentTerms = PAYMENT_TERMS.IMMEDIATE,
