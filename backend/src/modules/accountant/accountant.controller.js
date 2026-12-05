@@ -19,7 +19,9 @@ const create = async (req, res, next) => {
 
 const getAll = async (req, res, next) => {
   try {
-    const result = await accountantService.getAll(req.query);
+    const { page, limit, status } = req.query;
+    const filter = status ? { status } : {};
+    const result = await accountantService.getAll({ filter, page, limit });
     return ApiResponse.success(
       res,
       result,

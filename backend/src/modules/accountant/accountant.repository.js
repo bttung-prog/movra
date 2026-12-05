@@ -31,8 +31,8 @@ const findByUserId = (userId, session = null) => {
     .lean();
 };
 
-const findByCode = (accountantCode) => {
-  return Accountant.findOne({ accountantCode })
+const findByCode = (accountantCode, session = null) => {
+  return Accountant.findOne({ accountantCode }, null, { session })
     .populate(POPULATE_FIELDS)
     .lean();
 };
