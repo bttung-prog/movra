@@ -4,7 +4,7 @@ import { SHIPPING_MODES } from "../../constants/shippingModes.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import {
-  calculateHaversineDistanceKm,
+  calculateDrivingDistanceKm,
   hasValidCoordinates,
   roundDistanceKm,
 } from "../../utils/distance.util.js";
@@ -14,24 +14,26 @@ import warehouseService from "../warehouse/warehouse.service.js";
 
 const extractId = (ref) => ref?._id || ref || null;
 
-const resolvePickupWarehouse = async ({ pickupLocation, warehouseId }) => {
-  if (warehouseId) {
-    const warehouse = await warehouseService.getById(warehouseId, true, true);
-    const distanceKm = hasValidCoordinates(pickupLocation)
-      ? roundDistanceKm(calculateHaversineDistanceKm(pickupLocation, warehouse))
-      : 0;
-    return { warehouse, distanceKm };
+const computeLegDistanceKm = async (origin, destination, fallbackKm = 0) => {
+  if (hasValidCoordinates(origin) && hasValidCoordinates(destination)) {
+    return roundDistanceKm(
+      await calculateDrivingDistanceKm(origin, destination),
+    );
   }
 
-  const nearest = await warehouseService.getNearestActiveWarehouse(
+  return roundDistanceKm(fallbackKm);
+};
+
+const lookupPickupWarehouse = async ({ pickupLocation, warehouseId }) => {
+  if (warehouseId) {
+    const warehouse = await warehouseService.getById(warehouseId, true, true);
+    return { warehouse, distanceKm: 0 };
+  }
+
+  return warehouseService.getNearestActiveWarehouse(
     pickupLocation.latitude,
     pickupLocation.longitude,
   );
-
-  return {
-    warehouse: nearest.warehouse,
-    distanceKm: roundDistanceKm(nearest.distanceKm),
-  };
 };
 
 /**
@@ -83,7 +85,7 @@ const resolveOrderRouting = async ({
       }
 
       const directDistanceKm = roundDistanceKm(
-        calculateHaversineDistanceKm(pickupLocation, deliveryLocation),
+        await calculateDrivingDistanceKm(pickupLocation, deliveryLocation),
       );
 
       return {
@@ -125,7 +127,7 @@ const resolveOrderRouting = async ({
   }
 
   if (hasPickup && hasDelivery && !routeId) {
-    const origin = await resolvePickupWarehouse({
+    const origin = await lookupPickupWarehouse({
       pickupLocation,
       warehouseId,
     });
@@ -136,10 +138,30 @@ const resolveOrderRouting = async ({
 
     const originWarehouseId = origin.warehouse._id;
     const destinationWarehouseId = nearestDest.warehouse._id;
-    const pickupDistanceKm = origin.distanceKm;
-    const deliveryDistanceKm = roundDistanceKm(nearestDest.distanceKm);
+    const isSameWarehouse =
+      originWarehouseId.toString() === destinationWarehouseId.toString();
 
-    if (originWarehouseId.toString() === destinationWarehouseId.toString()) {
+    let activeRoute = null;
+    if (!isSameWarehouse) {
+      activeRoute = await routeService.getActiveByWarehousePair(
+        originWarehouseId,
+        destinationWarehouseId,
+      );
+      if (!activeRoute) {
+        throw new ApiError(400, ORDER_MESSAGES.ROUTE_NOT_SUPPORTED);
+      }
+    }
+
+    const [pickupDistanceKm, deliveryDistanceKm] = await Promise.all([
+      computeLegDistanceKm(pickupLocation, origin.warehouse, origin.distanceKm),
+      computeLegDistanceKm(
+        nearestDest.warehouse,
+        deliveryLocation,
+        nearestDest.distanceKm,
+      ),
+    ]);
+
+    if (isSameWarehouse) {
       return {
         shippingMode: SHIPPING_MODES.CONSOLIDATED,
         warehouseId: originWarehouseId,
@@ -150,14 +172,6 @@ const resolveOrderRouting = async ({
         routeDistanceKm: 0,
         totalDistanceKm: roundDistanceKm(pickupDistanceKm + deliveryDistanceKm),
       };
-    }
-
-    const activeRoute = await routeService.getActiveByWarehousePair(
-      originWarehouseId,
-      destinationWarehouseId,
-    );
-    if (!activeRoute) {
-      throw new ApiError(400, ORDER_MESSAGES.ROUTE_NOT_SUPPORTED);
     }
 
     const routeDistanceKm = Number(activeRoute.distance);
@@ -188,9 +202,7 @@ const resolveOrderRouting = async ({
   if (warehouseId) {
     const warehouse = await warehouseService.getById(warehouseId, true, true);
     if (hasPickup) {
-      pickupDistanceKm = roundDistanceKm(
-        calculateHaversineDistanceKm(pickupLocation, warehouse),
-      );
+      pickupDistanceKm = await computeLegDistanceKm(pickupLocation, warehouse);
     }
   } else if (hasPickup) {
     const nearest = await warehouseService.getNearestActiveWarehouse(
@@ -198,7 +210,11 @@ const resolveOrderRouting = async ({
       pickupLocation.longitude,
     );
     resolvedWarehouseId = nearest.warehouse._id;
-    pickupDistanceKm = roundDistanceKm(nearest.distanceKm);
+    pickupDistanceKm = await computeLegDistanceKm(
+      pickupLocation,
+      nearest.warehouse,
+      nearest.distanceKm,
+    );
   } else if (explicitRoute?.originWarehouseId) {
     resolvedWarehouseId = extractId(explicitRoute.originWarehouseId);
   } else if (requireWarehouse) {
@@ -215,8 +231,9 @@ const resolveOrderRouting = async ({
         true,
         true,
       );
-      deliveryDistanceKm = roundDistanceKm(
-        calculateHaversineDistanceKm(deliveryLocation, destWarehouse),
+      deliveryDistanceKm = await computeLegDistanceKm(
+        destWarehouse,
+        deliveryLocation,
       );
     } else {
       const nearestDest = await warehouseService.getNearestActiveWarehouse(
@@ -224,7 +241,11 @@ const resolveOrderRouting = async ({
         deliveryLocation.longitude,
       );
       destinationWarehouseId = nearestDest.warehouse._id;
-      deliveryDistanceKm = roundDistanceKm(nearestDest.distanceKm);
+      deliveryDistanceKm = await computeLegDistanceKm(
+        nearestDest.warehouse,
+        deliveryLocation,
+        nearestDest.distanceKm,
+      );
     }
   }
 

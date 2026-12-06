@@ -9,7 +9,7 @@ import {
 import { ApiError } from "../../utils/ApiError.js";
 import { getActorUserId } from "../../utils/actor.util.js";
 import {
-  calculateHaversineDistanceKm,
+  calculateDrivingDistanceKm,
   roundDistanceKm,
 } from "../../utils/distance.util.js";
 
@@ -140,7 +140,7 @@ const deriveRouteType = (origin, destination) => {
 };
 
 /**
- * Resolves both route endpoints, derives `routeType` and canonical `routeKey`, and computes Haversine distance.
+ * Resolves both route endpoints, derives `routeType` and canonical `routeKey`, and computes road driving distance.
  *
  * @param {Object} params - Route endpoint inputs.
  * @param {Object} params.origin - Origin endpoint (`warehouseId` or `{ latitude, longitude }`).
@@ -152,7 +152,7 @@ const deriveRouteType = (origin, destination) => {
  * Business Logic:
  * - Resolves `origin` and `destination` in parallel via `resolveEndpoint`.
  * - Formats canonical endpoint keys (`wh:<id>` or 4-decimal `pt:<lat>,<lng>`) and rejects identical origin and destination keys.
- * - Derives `routeType` (`WAREHOUSE_TO_WAREHOUSE`, `POINT_TO_WAREHOUSE`, `WAREHOUSE_TO_POINT`, or `POINT_TO_POINT`) and computes rounded Haversine distance (must be finite and strictly positive).
+ * - Derives `routeType` (`WAREHOUSE_TO_WAREHOUSE`, `POINT_TO_WAREHOUSE`, `WAREHOUSE_TO_POINT`, or `POINT_TO_POINT`) and computes rounded road driving distance (must be finite and strictly positive).
  *
  * Side Effects:
  * - None (read-only warehouse lookups via `resolveEndpoint`).
@@ -175,7 +175,7 @@ const buildRoutePayload = async ({ origin, destination }) => {
 
   const routeType = deriveRouteType(resolvedOrigin, resolvedDestination);
   const distance = roundDistanceKm(
-    calculateHaversineDistanceKm(
+    await calculateDrivingDistanceKm(
       resolvedOrigin.coordinates,
       resolvedDestination.coordinates,
     ),
@@ -384,7 +384,7 @@ const assertDispatcherRouteTypeAllowed = (routeType, user) => {
  *
  * @description
  * Business Logic:
- * - Resolves endpoints, `routeType`, `routeKey`, and Haversine `distance` via `buildRoutePayload`.
+ * - Resolves endpoints, `routeType`, `routeKey`, and driving `distance` via `buildRoutePayload`.
  * - Forbids `DISPATCHER` actors from creating `WAREHOUSE_TO_WAREHOUSE` routes and resolves/authorizes `responsibleWarehouseId`.
  * - Checks for an existing duplicate route (by warehouse pair for `WAREHOUSE_TO_WAREHOUSE`, or by `responsibleWarehouseId` + `routeKey` otherwise):
  *   - If an existing duplicate is soft-deleted or `INACTIVE`, reuses and reactivates it as `ACTIVE` (`deletedAt: null`) via `updateById`.
@@ -521,7 +521,7 @@ const getActiveByWarehousePair = (
  * @description
  * Business Logic:
  * - Loads the route, enforces `DISPATCHER` warehouse access via `assertRouteAccess`, and blocks modification if any non-deleted trip or order references `routeId`.
- * - Merges updated `origin`/`destination` with existing endpoints and recomputes `routeType`, `routeKey`, and Haversine `distance` via `buildRoutePayload`.
+ * - Merges updated `origin`/`destination` with existing endpoints and recomputes `routeType`, `routeKey`, and driving `distance` via `buildRoutePayload`.
  * - Re-checks `DISPATCHER` restriction against `WAREHOUSE_TO_WAREHOUSE` routes and re-validates `responsibleWarehouseId`.
  * - Rejects updates that would collide with another existing route (`409` with `error.routeId`), and maps concurrent `11000` errors to `409`.
  *
