@@ -12,11 +12,13 @@ const addressSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      maxlength: 100,
     },
 
     label: {
       type: String,
       trim: true,
+      maxlength: 100,
       default: null,
     },
 
@@ -24,43 +26,48 @@ const addressSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      maxlength: 100,
     },
 
     district: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 100,
     },
 
     ward: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 100,
     },
 
     detail: {
       type: String,
       required: true,
       trim: true,
+      maxlength: 500,
     },
 
     latitude: {
       type: Number,
+      required: true,
       min: -90,
       max: 90,
-      default: null,
     },
 
     longitude: {
       type: Number,
+      required: true,
       min: -180,
       max: 180,
-      default: null,
     },
 
     postalCode: {
       type: String,
       trim: true,
+      maxlength: 10,
       default: null,
     },
 
@@ -74,8 +81,11 @@ const addressSchema = new mongoose.Schema(
   },
 );
 
-addressSchema.index({ customerId: 1, isDefault: -1 });
-addressSchema.index({ createdAt: -1 });
+addressSchema.index({ customerId: 1, isDefault: -1, createdAt: -1 });
+addressSchema.index(
+  { customerId: 1 },
+  { unique: true, partialFilterExpression: { isDefault: true } },
+);
 
 const Address = mongoose.model("Address", addressSchema);
 

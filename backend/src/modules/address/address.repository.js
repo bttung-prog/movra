@@ -1,43 +1,60 @@
 import Address from "./address.js";
 
 const create = (addressData, session = null) => {
-  return Address.create([addressData], { session }).then((docs) => docs[0]);
+  return Address.create([addressData], { session }).then((docs) =>
+    docs[0].toObject(),
+  );
 };
 
 const findByCustomerId = (customerId) => {
-  return Address.find({ customerId }).lean();
+  return Address.find({ customerId })
+    .sort({ isDefault: -1, createdAt: -1 })
+    .lean();
 };
 
-const findById = (addressId) => {
-  return Address.findById(addressId).lean();
+const findById = (addressId, session = null) => {
+  return Address.findById(addressId).session(session).lean();
 };
 
-const updateById = (addressId, addressData, session = null) => {
-  return Address.findByIdAndUpdate(addressId, addressData, {
-    new: true,
-    runValidators: true,
-    session,
-  });
+const updateById = (
+  addressId,
+  customerId,
+  addressData,
+  session = null,
+  extraFilter = {},
+) => {
+  return Address.findOneAndUpdate(
+    { _id: addressId, customerId, ...extraFilter },
+    { $set: addressData },
+    {
+      new: true,
+      runValidators: true,
+      session,
+    },
+  ).lean();
 };
 
-const deleteById = (addressId, session = null) => {
-  return Address.findByIdAndDelete(addressId, { session });
+const deleteNonDefaultById = (addressId, customerId, session = null) => {
+  return Address.findOneAndDelete(
+    { _id: addressId, customerId, isDefault: false },
+    { session },
+  ).lean();
 };
 
 const resetDefault = (customerId, session = null) => {
   return Address.updateMany(
     { customerId, isDefault: true },
-    { isDefault: false },
+    { $set: { isDefault: false } },
     { session },
   );
 };
 
-const setDefault = (addressId, session = null) => {
-  return Address.findByIdAndUpdate(
-    addressId,
-    { isDefault: true },
+const setDefault = (addressId, customerId, session = null) => {
+  return Address.findOneAndUpdate(
+    { _id: addressId, customerId },
+    { $set: { isDefault: true } },
     { new: true, runValidators: true, session },
-  );
+  ).lean();
 };
 
 const countByCustomerId = (customerId, session = null) => {
@@ -50,7 +67,7 @@ export default {
   findByCustomerId,
   findById,
   updateById,
-  deleteById,
+  deleteNonDefaultById,
   resetDefault,
   setDefault,
 };
