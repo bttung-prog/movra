@@ -15,7 +15,9 @@ const runInTransaction = async (callback) => {
     await session.commitTransaction();
     return result;
   } catch (error) {
-    await session.abortTransaction();
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
     throw error;
   } finally {
     await session.endSession();
@@ -39,13 +41,9 @@ const create = async ({
   latitude,
   longitude,
   postalCode,
-  isDefault: requestedDefault,
+  isDefault: requestedDefault = false,
 }) => {
-  const addressCount = await addressRepository.countByCustomerId(customerId);
-  const isFirstAddress = addressCount === 0;
-
-  const isDefault = isFirstAddress ? true : requestedDefault;
-  const payload = {
+  const basePayload = {
     customerId,
     receiverName,
     label,
@@ -56,25 +54,53 @@ const create = async ({
     latitude,
     longitude,
     postalCode,
-    isDefault,
   };
 
-  if (payload.isDefault && !isFirstAddress) {
+  if (requestedDefault) {
     return runInTransaction(async (session) => {
       await addressRepository.resetDefault(customerId, session);
-      return addressRepository.create(payload, session);
+      return addressRepository.create(
+        { ...basePayload, isDefault: true },
+        session,
+      );
     });
   }
 
-  return addressRepository.create(payload);
+  const addressCount = await addressRepository.countByCustomerId(customerId);
+  if (addressCount === 0) {
+    try {
+      return await addressRepository.create({
+        ...basePayload,
+        isDefault: true,
+      });
+    } catch (error) {
+      if (error?.code === 11000) {
+        return addressRepository.create({
+          ...basePayload,
+          isDefault: false,
+        });
+      }
+      throw error;
+    }
+  }
+
+  return addressRepository.create({
+    ...basePayload,
+    isDefault: false,
+  });
 };
 
 const getByCustomerId = async (customerId) => {
   return addressRepository.findByCustomerId(customerId);
 };
 
-const getById = async (addressId, customerId, action = "truy cập") => {
-  const address = await addressRepository.findById(addressId);
+const getById = async (
+  addressId,
+  customerId,
+  action = "truy cập",
+  session = null,
+) => {
+  const address = await addressRepository.findById(addressId, session);
 
   if (!address) {
     throw new ApiError(404, ADDRESS_MESSAGES.NOT_FOUND);
@@ -92,25 +118,79 @@ const updateById = async (addressId, addressData, customerId) => {
     throw new ApiError(400, ADDRESS_MESSAGES.CANNOT_UNSET_DEFAULT);
   }
 
-  // If the address is being set as default and it wasn't default before, reset other addresses
   if (addressData.isDefault === true && !existingAddress.isDefault) {
     return runInTransaction(async (session) => {
-      await addressRepository.resetDefault(customerId, session);
-      return addressRepository.updateById(addressId, addressData, session);
+      const currentAddress = await getById(
+        addressId,
+        customerId,
+        "cập nhật",
+        session,
+      );
+
+      if (!currentAddress.isDefault) {
+        await addressRepository.resetDefault(customerId, session);
+      }
+
+      const updatedAddress = await addressRepository.updateById(
+        addressId,
+        customerId,
+        addressData,
+        session,
+      );
+
+      if (!updatedAddress) {
+        throw new ApiError(404, ADDRESS_MESSAGES.NOT_FOUND);
+      }
+
+      return updatedAddress;
     });
   }
 
-  return addressRepository.updateById(addressId, addressData);
+  const extraFilter =
+    addressData.isDefault === false ? { isDefault: false } : {};
+
+  const updatedAddress = await addressRepository.updateById(
+    addressId,
+    customerId,
+    addressData,
+    null,
+    extraFilter,
+  );
+
+  if (!updatedAddress) {
+    const latestAddress = await getById(addressId, customerId, "cập nhật");
+
+    if (addressData.isDefault === false && latestAddress.isDefault) {
+      throw new ApiError(400, ADDRESS_MESSAGES.CANNOT_UNSET_DEFAULT);
+    }
+
+    throw new ApiError(404, ADDRESS_MESSAGES.NOT_FOUND);
+  }
+
+  return updatedAddress;
 };
 
 const deleteById = async (addressId, customerId) => {
+  if (!customerId) {
+    throw new ApiError(403, ADDRESS_MESSAGES.NO_PERMISSION("xóa"));
+  }
+
+  const deletedAddress = await addressRepository.deleteNonDefaultById(
+    addressId,
+    customerId,
+  );
+
+  if (deletedAddress) {
+    return deletedAddress;
+  }
+
   const existingAddress = await getById(addressId, customerId, "xóa");
 
   if (existingAddress.isDefault) {
     throw new ApiError(400, ADDRESS_MESSAGES.CANNOT_DELETE_DEFAULT);
   }
 
-  return addressRepository.deleteById(addressId);
+  throw new ApiError(404, ADDRESS_MESSAGES.NOT_FOUND);
 };
 
 const setDefault = async (addressId, customerId) => {
@@ -125,8 +205,29 @@ const setDefault = async (addressId, customerId) => {
   }
 
   return runInTransaction(async (session) => {
+    const currentAddress = await getById(
+      addressId,
+      customerId,
+      "đặt làm mặc định",
+      session,
+    );
+
+    if (currentAddress.isDefault) {
+      return currentAddress;
+    }
+
     await addressRepository.resetDefault(customerId, session);
-    return addressRepository.setDefault(addressId, session);
+    const updatedAddress = await addressRepository.setDefault(
+      addressId,
+      customerId,
+      session,
+    );
+
+    if (!updatedAddress) {
+      throw new ApiError(404, ADDRESS_MESSAGES.NOT_FOUND);
+    }
+
+    return updatedAddress;
   });
 };
 

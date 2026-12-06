@@ -37,17 +37,23 @@ describe("addressValidator.createSchema", () => {
     });
   });
 
-  it("defaults optional postal code and isDefault fields", () => {
+  it("defaults optional fields, requires coordinates, and normalizes empty optional strings to null", () => {
     const { error, value } = addressValidator.createSchema.validate({
       receiverName: "Receiver",
+      label: "   ",
       province: "Province",
       district: "District",
       ward: "Ward",
       detail: "Address",
+      latitude: 10.7769,
+      longitude: 106.7009,
+      postalCode: "",
     });
 
     expect(error).toBeUndefined();
     expect(value.isDefault).toBe(false);
+    expect(value.label).toBeNull();
+    expect(value.postalCode).toBeNull();
   });
 
   it.each([
@@ -58,6 +64,12 @@ describe("addressValidator.createSchema", () => {
     ["blank detail", { ...validAddress, detail: " " }],
     ["postal code too long", { ...validAddress, postalCode: "1".repeat(11) }],
     ["label too long", { ...validAddress, label: "L".repeat(101) }],
+    [
+      "missing coordinates",
+      { ...validAddress, latitude: undefined, longitude: undefined },
+    ],
+    ["null latitude", { ...validAddress, latitude: null }],
+    ["null longitude", { ...validAddress, longitude: null }],
     ["latitude below -90", { ...validAddress, latitude: -91 }],
     ["latitude above 90", { ...validAddress, latitude: 91 }],
     ["longitude below -180", { ...validAddress, longitude: -181 }],
@@ -87,6 +99,7 @@ describe("addressValidator.updateSchema", () => {
       label: "  Đại lý Miền Trung ",
       latitude: 16.0544,
       longitude: 108.2022,
+      postalCode: "  ",
       isDefault: true,
     });
     expect(error).toBeUndefined();
@@ -95,11 +108,18 @@ describe("addressValidator.updateSchema", () => {
       label: "Đại lý Miền Trung",
       latitude: 16.0544,
       longitude: 108.2022,
+      postalCode: null,
       isDefault: true,
     });
 
     expect(
       addressValidator.updateSchema.validate({ latitude: 10.5 }).error,
+    ).toBeDefined();
+    expect(
+      addressValidator.updateSchema.validate({
+        latitude: null,
+        longitude: null,
+      }).error,
     ).toBeDefined();
   });
 

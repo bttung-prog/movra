@@ -1,14 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  countByCustomerId: vi.fn(),
-  resetDefault: vi.fn(),
-  create: vi.fn(),
-  findByCustomerId: vi.fn(),
-  findById: vi.fn(),
-  updateById: vi.fn(),
-  deleteById: vi.fn(),
-  setDefault: vi.fn(),
+const mocks = vi.hoisted(() => {
+  const session = {
+    startTransaction: vi.fn(),
+    commitTransaction: vi.fn(),
+    abortTransaction: vi.fn(),
+    endSession: vi.fn(),
+    inTransaction: vi.fn(() => true),
+  };
+
+  return {
+    session,
+    startSession: vi.fn().mockResolvedValue(session),
+    countByCustomerId: vi.fn(),
+    resetDefault: vi.fn(),
+    create: vi.fn(),
+    findByCustomerId: vi.fn(),
+    findById: vi.fn(),
+    updateById: vi.fn(),
+    deleteNonDefaultById: vi.fn(),
+    setDefault: vi.fn(),
+  };
+});
+
+vi.mock("mongoose", () => ({
+  default: {
+    startSession: mocks.startSession,
+  },
 }));
 
 vi.mock("../../../src/modules/address/address.repository.js", () => ({
@@ -19,7 +37,7 @@ vi.mock("../../../src/modules/address/address.repository.js", () => ({
     findByCustomerId: mocks.findByCustomerId,
     findById: mocks.findById,
     updateById: mocks.updateById,
-    deleteById: mocks.deleteById,
+    deleteNonDefaultById: mocks.deleteNonDefaultById,
     setDefault: mocks.setDefault,
   },
 }));
@@ -38,18 +56,22 @@ const address = {
   district: "District",
   ward: "Ward",
   detail: "123 Main Street",
+  latitude: 10.7769,
+  longitude: 106.7009,
   isDefault: false,
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.session.inTransaction.mockReturnValue(true);
+  mocks.startSession.mockResolvedValue(mocks.session);
   mocks.countByCustomerId.mockResolvedValue(1);
   mocks.resetDefault.mockResolvedValue({});
   mocks.create.mockResolvedValue(address);
   mocks.findByCustomerId.mockResolvedValue([address]);
   mocks.findById.mockResolvedValue(address);
   mocks.updateById.mockResolvedValue(address);
-  mocks.deleteById.mockResolvedValue(address);
+  mocks.deleteNonDefaultById.mockResolvedValue(address);
   mocks.setDefault.mockResolvedValue({ ...address, isDefault: true });
 });
 
@@ -85,6 +107,53 @@ describe("addressService.create", () => {
       isDefault: true,
     });
   });
+
+  it("falls back to non-default when concurrent first-address creation hits duplicate default key", async () => {
+    mocks.countByCustomerId.mockResolvedValue(0);
+    mocks.create
+      .mockRejectedValueOnce({ code: 11000 })
+      .mockResolvedValueOnce(address);
+
+    await expect(
+      addressService.create({
+        customerId,
+        receiverName: "Test Receiver",
+        province: "Province",
+        district: "District",
+        ward: "Ward",
+        detail: "123 Main Street",
+        latitude: 10.7769,
+        longitude: 106.7009,
+        isDefault: false,
+      }),
+    ).resolves.toBe(address);
+
+    expect(mocks.create).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ isDefault: false }),
+    );
+  });
+
+  it("resets existing default inside a transaction when isDefault is requested", async () => {
+    await addressService.create({
+      customerId,
+      receiverName: "Test Receiver",
+      province: "Province",
+      district: "District",
+      ward: "Ward",
+      detail: "123 Main Street",
+      latitude: 10.7769,
+      longitude: 106.7009,
+      isDefault: true,
+    });
+
+    expect(mocks.resetDefault).toHaveBeenCalledWith(customerId, mocks.session);
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ isDefault: true }),
+      mocks.session,
+    );
+    expect(mocks.session.commitTransaction).toHaveBeenCalled();
+  });
 });
 
 describe("addressService ownership and lookups", () => {
@@ -97,7 +166,7 @@ describe("addressService ownership and lookups", () => {
     );
 
     expect(mocks.findByCustomerId).toHaveBeenCalledWith(customerId);
-    expect(mocks.findById).toHaveBeenCalledWith(addressId);
+    expect(mocks.findById).toHaveBeenCalledWith(addressId, null);
   });
 
   it("rejects missing and foreign-owned addresses", async () => {
@@ -132,10 +201,54 @@ describe("addressService.updateById", () => {
 
     expect(mocks.updateById).not.toHaveBeenCalled();
   });
+
+  it("prevents unsetting an address promoted to default concurrently", async () => {
+    mocks.findById
+      .mockResolvedValueOnce(address)
+      .mockResolvedValueOnce({ ...address, isDefault: true });
+    mocks.updateById.mockResolvedValueOnce(null);
+
+    await expect(
+      addressService.updateById(
+        addressId,
+        {
+          receiverName: "New Name",
+          isDefault: false,
+        },
+        customerId,
+      ),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: ADDRESS_MESSAGES.CANNOT_UNSET_DEFAULT,
+    });
+
+    expect(mocks.updateById).toHaveBeenCalledWith(
+      addressId,
+      customerId,
+      { receiverName: "New Name", isDefault: false },
+      null,
+      { isDefault: false },
+    );
+  });
+
+  it("aborts transaction and returns 404 if target address is deleted before transactional default update", async () => {
+    mocks.findById.mockResolvedValueOnce(address).mockResolvedValueOnce(null);
+
+    await expect(
+      addressService.updateById(addressId, { isDefault: true }, customerId),
+    ).rejects.toMatchObject({
+      statusCode: 404,
+      message: ADDRESS_MESSAGES.NOT_FOUND,
+    });
+
+    expect(mocks.resetDefault).not.toHaveBeenCalled();
+    expect(mocks.session.abortTransaction).toHaveBeenCalled();
+  });
 });
 
 describe("addressService.deleteById", () => {
   it("prevents deleting the default address", async () => {
+    mocks.deleteNonDefaultById.mockResolvedValueOnce(null);
     mocks.findById.mockResolvedValueOnce({ ...address, isDefault: true });
 
     await expect(
@@ -144,23 +257,28 @@ describe("addressService.deleteById", () => {
       statusCode: 400,
       message: ADDRESS_MESSAGES.CANNOT_DELETE_DEFAULT,
     });
-    expect(mocks.deleteById).not.toHaveBeenCalled();
   });
 
-  it("deletes an owned non-default address", async () => {
+  it("atomically deletes an owned non-default address", async () => {
     await addressService.deleteById(addressId, customerId);
 
-    expect(mocks.deleteById).toHaveBeenCalledWith(addressId);
+    expect(mocks.deleteNonDefaultById).toHaveBeenCalledWith(
+      addressId,
+      customerId,
+    );
+    expect(mocks.findById).not.toHaveBeenCalled();
   });
 
-  it("checks ownership before attempting deletion", async () => {
+  it("checks ownership when atomic delete does not match", async () => {
+    mocks.deleteNonDefaultById.mockResolvedValueOnce(null);
+    mocks.findById.mockResolvedValueOnce(address);
+
     await expect(
       addressService.deleteById(addressId, anotherCustomerId),
     ).rejects.toMatchObject({
       statusCode: 403,
       message: ADDRESS_MESSAGES.NO_PERMISSION("xóa"),
     });
-    expect(mocks.deleteById).not.toHaveBeenCalled();
   });
 });
 
@@ -175,5 +293,23 @@ describe("addressService.setDefault", () => {
 
     expect(mocks.resetDefault).not.toHaveBeenCalled();
     expect(mocks.setDefault).not.toHaveBeenCalled();
+  });
+
+  it("aborts transaction if address disappears before setDefault completes", async () => {
+    mocks.findById
+      .mockResolvedValueOnce(address)
+      .mockResolvedValueOnce(address);
+    mocks.setDefault.mockResolvedValueOnce(null);
+
+    await expect(
+      addressService.setDefault(addressId, customerId),
+    ).rejects.toMatchObject({
+      statusCode: 404,
+      message: ADDRESS_MESSAGES.NOT_FOUND,
+    });
+
+    expect(mocks.resetDefault).toHaveBeenCalledWith(customerId, mocks.session);
+    expect(mocks.session.abortTransaction).toHaveBeenCalled();
+    expect(mocks.session.commitTransaction).not.toHaveBeenCalled();
   });
 });
