@@ -63,6 +63,8 @@ const changePassword = async (req, res, next) => {
       req.body.newPassword,
     );
 
+    clearRefreshTokenCookie(res);
+
     return ApiResponse.success(
       res,
       user,

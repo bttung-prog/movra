@@ -16,16 +16,19 @@ import fleetManagerService from "../fleetManager/fleetManager.service.js";
 
 import userRepository from "./user.repository.js";
 
-const createWithHashedPassword = async ({
-  email,
-  passwordHash,
-  phone,
-  fullName,
-  role = ROLES.CUSTOMER,
-  driverData,
-  staffData,
-  dispatcherData,
-}) => {
+const createWithHashedPassword = async (
+  {
+    email,
+    passwordHash,
+    phone,
+    fullName,
+    role = ROLES.CUSTOMER,
+    driverData,
+    staffData,
+    dispatcherData,
+  },
+  externalSession = null,
+) => {
   if (!passwordHash) {
     throw new ApiError(400, COMMON_MESSAGES.ALL_FIELDS_REQUIRED);
   }
@@ -45,8 +48,11 @@ const createWithHashedPassword = async ({
     throw new ApiError(409, USER_MESSAGES.PHONE_EXISTS);
   }
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
+  const ownsSession = !externalSession;
+  const session = externalSession || (await mongoose.startSession());
+  if (ownsSession) {
+    session.startTransaction();
+  }
 
   try {
     const newUser = await userRepository.create(
@@ -102,13 +108,19 @@ const createWithHashedPassword = async ({
       await fleetManagerService.create({ userId: newUser._id }, session);
     }
 
-    await session.commitTransaction();
+    if (ownsSession) {
+      await session.commitTransaction();
+    }
     return newUser;
   } catch (error) {
-    await session.abortTransaction();
+    if (ownsSession) {
+      await session.abortTransaction();
+    }
     throw error;
   } finally {
-    session.endSession();
+    if (ownsSession) {
+      session.endSession();
+    }
   }
 };
 

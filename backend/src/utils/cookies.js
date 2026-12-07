@@ -11,9 +11,6 @@ export const getRefreshTokenCookieOptions = () => {
       REFRESH_TOKEN_COOKIE_SAME_SITE === "none",
     sameSite: REFRESH_TOKEN_COOKIE_SAME_SITE,
     path: "/api/v1/auth",
-    ...(process.env.REFRESH_TOKEN_COOKIE_DOMAIN
-      ? { domain: process.env.REFRESH_TOKEN_COOKIE_DOMAIN }
-      : {}),
     ...(Number.isFinite(Number(process.env.REFRESH_TOKEN_EXPIRES_MS)) &&
     Number(process.env.REFRESH_TOKEN_EXPIRES_MS) > 0
       ? { maxAge: Number(process.env.REFRESH_TOKEN_EXPIRES_MS) }

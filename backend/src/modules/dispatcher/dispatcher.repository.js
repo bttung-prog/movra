@@ -2,7 +2,10 @@ import Dispatcher from "./dispatcher.js";
 
 const POPULATE_FIELDS = [
   { path: "userId", select: "email fullName phone" },
-  { path: "warehouseId", select: "warehouseName warehouseAddress status" },
+  {
+    path: "warehouseId",
+    select: "warehouseName warehouseAddress status deletedAt",
+  },
 ];
 
 const create = (data, session = null) => {
