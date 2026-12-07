@@ -2,6 +2,7 @@ import express from "express";
 
 import authMiddleware from "../../middlewares/auth.middleware.js";
 import authorize from "../../middlewares/authorize.middleware.js";
+import createRateLimiter from "../../middlewares/rateLimit.middleware.js";
 import validate from "../../middlewares/validate.middleware.js";
 
 import { COMMON_MESSAGES } from "../../constants/messages.js";
@@ -25,36 +26,47 @@ const validateClientOrigin = (req, res, next) => {
 
 const authRouter = express.Router();
 
-const ALL_ROLES = [
-  ROLES.ADMIN,
-  ROLES.DRIVER,
-  ROLES.DISPATCHER,
-  ROLES.ACCOUNTANT,
-  ROLES.FLEET_MANAGER,
-  ROLES.WAREHOUSE_STAFF,
-  ROLES.CUSTOMER,
-];
+const otpRequestRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+});
+
+const otpVerifyRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+});
+
+const loginRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+});
+
+const ALL_ROLES = Object.values(ROLES);
 
 authRouter.post(
   "/register",
+  otpRequestRateLimiter,
   validate(authValidator.registerSchema),
   authController.register,
 );
 
 authRouter.post(
   "/register/verify-otp",
+  otpVerifyRateLimiter,
   validate(authValidator.verifyRegisterOtpSchema),
   authController.verifyRegisterOtp,
 );
 
 authRouter.post(
   "/forgot-password",
+  otpRequestRateLimiter,
   validate(authValidator.requestPasswordResetOtpSchema),
   authController.requestPasswordResetOtp,
 );
 
 authRouter.post(
   "/reset-password",
+  otpVerifyRateLimiter,
   validate(authValidator.resetPasswordSchema),
   authController.resetPasswordWithOtp,
 );
@@ -70,6 +82,7 @@ authRouter.patch(
 authRouter.post(
   "/login",
   validateClientOrigin,
+  loginRateLimiter,
   validate(authValidator.loginSchema),
   authController.login,
 );

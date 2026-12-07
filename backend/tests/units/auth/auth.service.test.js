@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  startSession: vi.fn(),
   createWithHashedPassword: vi.fn(),
   getUserByEmail: vi.fn(),
   getUserByPhone: vi.fn(),
@@ -37,6 +38,12 @@ const mocks = vi.hoisted(() => ({
   getDispatcherByUserId: vi.fn(),
   getAccountantByUserId: vi.fn(),
   getFleetManagerByUserId: vi.fn(),
+}));
+
+vi.mock("mongoose", () => ({
+  default: {
+    startSession: mocks.startSession,
+  },
 }));
 
 vi.mock("../../../src/modules/user/user.service.js", () => ({
@@ -137,8 +144,18 @@ const activeUser = {
   password: "hashed-password",
 };
 
+const mockSession = {
+  startTransaction: vi.fn(),
+  commitTransaction: vi.fn(),
+  abortTransaction: vi.fn(),
+  endSession: vi.fn(),
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.startSession.mockResolvedValue(mockSession);
+  mocks.findRegisterOtpByEmail.mockResolvedValue(null);
+  mocks.findPasswordResetOtpByEmail.mockResolvedValue(null);
   mocks.generateAccessToken.mockReturnValue("access-token");
   mocks.generateRefreshToken.mockReturnValue("refresh-token");
   mocks.generateOtp.mockReturnValue("12345678");
@@ -289,12 +306,66 @@ describe("authService.register", () => {
     expect(mocks.consumeRegisterOtp).toHaveBeenCalledWith(
       activeUser.email,
       "12345678",
+      mockSession,
     );
-    expect(mocks.createWithHashedPassword).toHaveBeenCalledWith({
+    expect(mocks.createWithHashedPassword).toHaveBeenCalledWith(
+      {
+        email: activeUser.email,
+        ...savedOtp.pendingRegistration,
+        role: ROLES.CUSTOMER,
+      },
+      mockSession,
+    );
+    expect(mockSession.commitTransaction).toHaveBeenCalled();
+    expect(mockSession.endSession).toHaveBeenCalled();
+  });
+
+  it("aborts the transaction if user creation fails during verifyRegisterOtp", async () => {
+    const savedOtp = {
+      otp: "12345678",
+      expiresAt: new Date(Date.now() + 60_000),
+      attempts: 0,
+      pendingRegistration: {
+        passwordHash: "hashed-password",
+        fullName: activeUser.fullName,
+        phone: "0123456789",
+      },
+    };
+    mocks.findRegisterOtpByEmail.mockResolvedValue(savedOtp);
+    mocks.consumeRegisterOtp.mockResolvedValue(savedOtp);
+    mocks.createWithHashedPassword.mockRejectedValue(new Error("DB error"));
+
+    await expect(
+      authService.verifyRegisterOtp({
+        email: activeUser.email,
+        otp: "12345678",
+      }),
+    ).rejects.toThrow("DB error");
+    expect(mockSession.abortTransaction).toHaveBeenCalled();
+    expect(mockSession.endSession).toHaveBeenCalled();
+  });
+
+  it("rejects repeated register OTP requests within the cooldown window", async () => {
+    mocks.getUserByEmail.mockResolvedValue(null);
+    mocks.getUserByPhone.mockResolvedValue(null);
+    mocks.findRegisterOtpByEmail.mockResolvedValue({
       email: activeUser.email,
-      ...savedOtp.pendingRegistration,
-      role: ROLES.CUSTOMER,
+      otp: "12345678",
+      updatedAt: new Date(),
     });
+
+    await expect(
+      authService.register({
+        email: activeUser.email,
+        password: "plain-password",
+        fullName: activeUser.fullName,
+        phone: "0123456789",
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 429,
+    });
+    expect(mocks.createRegisterOtp).not.toHaveBeenCalled();
+    expect(mocks.sendRegisterOtpEmail).not.toHaveBeenCalled();
   });
 
   it("increments attempts and rejects an incorrect OTP", async () => {
@@ -352,6 +423,55 @@ describe("authService password reset OTP", () => {
     expect(mocks.sendPasswordResetOtpEmail).not.toHaveBeenCalled();
   });
 
+  it("does not send a password reset OTP for locked or inactive accounts", async () => {
+    mocks.getUserByEmail.mockResolvedValue({
+      ...activeUser,
+      status: USER_STATUSES.LOCKED,
+    });
+
+    await expect(
+      authService.requestPasswordResetOtp({ email: activeUser.email }),
+    ).resolves.toBeUndefined();
+    expect(mocks.createPasswordResetOtp).not.toHaveBeenCalled();
+    expect(mocks.sendPasswordResetOtpEmail).not.toHaveBeenCalled();
+  });
+
+  it("rejects repeated password reset OTP requests within the cooldown window", async () => {
+    mocks.getUserByEmail.mockResolvedValue(activeUser);
+    mocks.findPasswordResetOtpByEmail.mockResolvedValue({
+      email: activeUser.email,
+      otp: "12345678",
+      updatedAt: new Date(),
+    });
+
+    await expect(
+      authService.requestPasswordResetOtp({ email: activeUser.email }),
+    ).rejects.toMatchObject({
+      statusCode: 429,
+    });
+    expect(mocks.createPasswordResetOtp).not.toHaveBeenCalled();
+    expect(mocks.sendPasswordResetOtpEmail).not.toHaveBeenCalled();
+  });
+
+  it("rejects password reset for locked or inactive accounts", async () => {
+    mocks.getUserByEmail.mockResolvedValue({
+      ...activeUser,
+      status: USER_STATUSES.LOCKED,
+    });
+
+    await expect(
+      authService.resetPasswordWithOtp({
+        email: activeUser.email,
+        otp: "12345678",
+        newPassword: "new-password",
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: AUTH_MESSAGES.INVALID_OR_EXPIRED_OTP,
+    });
+    expect(mocks.updatePasswordHash).not.toHaveBeenCalled();
+  });
+
   it("resets the password after consuming a valid OTP", async () => {
     const savedOtp = {
       otp: "12345678",
@@ -397,11 +517,25 @@ describe("authService.login", () => {
     expect(mocks.comparePassword).not.toHaveBeenCalled();
   });
 
-  it("rejects inactive accounts before checking the password", async () => {
+  it("checks the password before rejecting locked or inactive accounts", async () => {
     mocks.getUserByEmail.mockResolvedValue({
       ...activeUser,
       status: USER_STATUSES.LOCKED,
     });
+    mocks.comparePassword.mockResolvedValue(false);
+
+    await expect(
+      authService.login({ email: activeUser.email, password: "wrong" }),
+    ).rejects.toMatchObject({
+      statusCode: 401,
+      message: AUTH_MESSAGES.INVALID_CREDENTIALS,
+    });
+    expect(mocks.comparePassword).toHaveBeenCalledWith(
+      "wrong",
+      activeUser.password,
+    );
+
+    mocks.comparePassword.mockResolvedValue(true);
 
     await expect(
       authService.login({ email: activeUser.email, password: "password" }),
@@ -409,7 +543,6 @@ describe("authService.login", () => {
       statusCode: 403,
       message: AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED,
     });
-    expect(mocks.comparePassword).not.toHaveBeenCalled();
   });
 
   it("rejects an incorrect password", async () => {
@@ -456,8 +589,6 @@ describe("authService.login", () => {
     });
     expect(mocks.generateRefreshToken).toHaveBeenCalledWith({
       userId: activeUser._id,
-      role: ROLES.CUSTOMER,
-      customerId: "customer-1",
     });
     expect(mocks.createRefreshToken).toHaveBeenCalledWith(
       activeUser._id,
@@ -604,6 +735,19 @@ describe("authService.refreshAccessToken", () => {
 });
 
 describe("authService role-specific access", () => {
+  it("rejects a customer whose profile is missing", async () => {
+    mocks.getUserByEmail.mockResolvedValue(activeUser);
+    mocks.getCustomerByUserId.mockRejectedValue(new ApiError(404, "Not found"));
+
+    await expect(
+      authService.login({ email: activeUser.email, password: "password" }),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      message: AUTH_MESSAGES.CUSTOMER_PROFILE_MISSING,
+    });
+    expect(mocks.generateAccessToken).not.toHaveBeenCalled();
+  });
+
   it("rejects a driver whose profile is missing", async () => {
     mocks.getUserByEmail.mockResolvedValue({
       ...activeUser,
@@ -663,6 +807,30 @@ describe("authService role-specific access", () => {
       role: ROLES.DRIVER,
       driverId: "driver-1",
     });
+  });
+
+  it("rejects a dispatcher whose warehouse is inactive or soft-deleted", async () => {
+    mocks.getUserByEmail.mockResolvedValue({
+      ...activeUser,
+      role: ROLES.DISPATCHER,
+    });
+    mocks.getDispatcherByUserId.mockResolvedValue({
+      _id: "dispatcher-1",
+      status: USER_STATUSES.ACTIVE,
+      warehouseId: {
+        _id: "warehouse-1",
+        status: "inactive",
+        deletedAt: null,
+      },
+    });
+
+    await expect(
+      authService.login({ email: activeUser.email, password: "password" }),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      message: AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED,
+    });
+    expect(mocks.generateAccessToken).not.toHaveBeenCalled();
   });
 
   it("rejects a fleet manager whose profile is missing", async () => {

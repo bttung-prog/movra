@@ -1,4 +1,12 @@
+import mongoose from "mongoose";
+
+import {
+  MAX_OTP_ATTEMPTS,
+  OTP_EXPIRY_MS,
+  OTP_RESEND_COOLDOWN_MS,
+} from "../../constants/auth.js";
 import { USER_STATUSES } from "../../constants/userStatuses.js";
+import { WAREHOUSE_STATUSES } from "../../constants/warehouseStatuses.js";
 import { ROLES } from "../../constants/roles.js";
 import { AUTH_MESSAGES, USER_MESSAGES } from "../../constants/messages.js";
 
@@ -25,8 +33,23 @@ import fleetManagerService from "../fleetManager/fleetManager.service.js";
 
 import authRepository from "./auth.repository.js";
 
-const OTP_EXPIRY_MS = 5 * 60 * 1000;
-const MAX_OTP_ATTEMPTS = 5;
+const assertOtpCooldown = (existingOtp) => {
+  if (!existingOtp?.updatedAt) {
+    return;
+  }
+
+  const elapsedMs = Date.now() - new Date(existingOtp.updatedAt).getTime();
+  if (elapsedMs < OTP_RESEND_COOLDOWN_MS) {
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((OTP_RESEND_COOLDOWN_MS - elapsedMs) / 1000),
+    );
+    throw new ApiError(
+      429,
+      AUTH_MESSAGES.OTP_RESEND_TOO_SOON(retryAfterSeconds),
+    );
+  }
+};
 
 const createUser = async ({ password, ...userData }) => {
   const passwordHash = await hashPassword(password);
@@ -59,13 +82,7 @@ const updateLastLoginAt = (userId) => {
   return userService.updateLastLoginAt(userId);
 };
 
-const verifyOtp = async ({
-  email,
-  otp,
-  findOtp,
-  incrementAttempts,
-  consumeOtp,
-}) => {
+const assertOtpValid = async ({ email, otp, findOtp, incrementAttempts }) => {
   const savedOtp = await findOtp(email);
 
   if (
@@ -80,6 +97,16 @@ const verifyOtp = async ({
     await incrementAttempts(email);
     throw new ApiError(400, AUTH_MESSAGES.INVALID_OR_EXPIRED_OTP);
   }
+};
+
+const verifyOtp = async ({
+  email,
+  otp,
+  findOtp,
+  incrementAttempts,
+  consumeOtp,
+}) => {
+  await assertOtpValid({ email, otp, findOtp, incrementAttempts });
 
   const consumedOtp = await consumeOtp(email, otp);
   if (!consumedOtp) {
@@ -94,8 +121,15 @@ const getRoleSpecificInfo = async (user) => {
 
   switch (user.role) {
     case ROLES.CUSTOMER: {
-      const customer = await customerService.getByUserId(user._id);
-      roleInfo.customerId = customer._id;
+      try {
+        const customer = await customerService.getByUserId(user._id);
+        roleInfo.customerId = customer._id;
+      } catch (error) {
+        if (error instanceof ApiError && error.statusCode === 404) {
+          throw new ApiError(403, AUTH_MESSAGES.CUSTOMER_PROFILE_MISSING);
+        }
+        throw error;
+      }
       break;
     }
 
@@ -111,7 +145,7 @@ const getRoleSpecificInfo = async (user) => {
         throw error;
       }
 
-      if (driver.status !== "active") {
+      if (driver.status !== USER_STATUSES.ACTIVE) {
         throw new ApiError(403, AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED);
       }
       break;
@@ -121,7 +155,7 @@ const getRoleSpecificInfo = async (user) => {
       let staff;
       try {
         staff = await staffService.getByUserId(user._id);
-        if (staff.status !== "active") {
+        if (staff.status !== USER_STATUSES.ACTIVE) {
           throw new ApiError(403, AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED);
         }
 
@@ -139,7 +173,7 @@ const getRoleSpecificInfo = async (user) => {
       }
 
       if (
-        staff.warehouseId.status !== "active" ||
+        staff.warehouseId.status !== WAREHOUSE_STATUSES.ACTIVE ||
         (staff.warehouseId.deletedAt !== null &&
           staff.warehouseId.deletedAt !== undefined)
       ) {
@@ -161,12 +195,20 @@ const getRoleSpecificInfo = async (user) => {
         throw error;
       }
 
-      if (dispatcher.status !== "active") {
+      if (dispatcher.status !== USER_STATUSES.ACTIVE) {
         throw new ApiError(403, AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED);
       }
 
       if (!roleInfo.warehouseId) {
         throw new ApiError(403, AUTH_MESSAGES.DISPATCHER_NO_WAREHOUSE);
+      }
+
+      if (
+        dispatcher.warehouseId.status !== WAREHOUSE_STATUSES.ACTIVE ||
+        (dispatcher.warehouseId.deletedAt !== null &&
+          dispatcher.warehouseId.deletedAt !== undefined)
+      ) {
+        throw new ApiError(403, AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED);
       }
       break;
     }
@@ -182,7 +224,7 @@ const getRoleSpecificInfo = async (user) => {
         throw error;
       }
 
-      if (accountant.status !== "active") {
+      if (accountant.status !== USER_STATUSES.ACTIVE) {
         throw new ApiError(403, AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED);
       }
 
@@ -201,7 +243,7 @@ const getRoleSpecificInfo = async (user) => {
         throw error;
       }
 
-      if (fleetManager.status !== "active") {
+      if (fleetManager.status !== USER_STATUSES.ACTIVE) {
         throw new ApiError(403, AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED);
       }
 
@@ -225,6 +267,9 @@ const register = async ({ email, password, fullName, phone }) => {
     throw new ApiError(409, USER_MESSAGES.PHONE_EXISTS);
   }
 
+  const existingOtp = await authRepository.findRegisterOtpByEmail(email);
+  assertOtpCooldown(existingOtp);
+
   const otp = generateOtp();
   await authRepository.createRegisterOtp({
     email,
@@ -241,7 +286,7 @@ const register = async ({ email, password, fullName, phone }) => {
   try {
     await sendRegisterOtpEmail(email, otp);
   } catch (error) {
-    await authRepository.deleteRegisterOtpByEmail(email);
+    await authRepository.deleteRegisterOtpByEmail(email, otp);
     throw error;
   }
 
@@ -251,34 +296,69 @@ const register = async ({ email, password, fullName, phone }) => {
 };
 
 const verifyRegisterOtp = async ({ email, otp }) => {
-  const verifiedOtp = await verifyOtp({
+  await assertOtpValid({
     email,
     otp,
     findOtp: authRepository.findRegisterOtpByEmail,
     incrementAttempts: authRepository.incrementRegisterOtpAttempts,
-    consumeOtp: authRepository.consumeRegisterOtp,
   });
 
-  const newUser = await userService.createWithHashedPassword({
-    email,
-    ...verifiedOtp.pendingRegistration,
-    role: ROLES.CUSTOMER,
-  });
+  const session = await mongoose.startSession();
+  session.startTransaction();
 
-  return {
-    _id: newUser._id,
-    email: newUser.email,
-    fullName: newUser.fullName,
-    phone: newUser.phone,
-    role: ROLES.CUSTOMER,
-    status: newUser.status,
-  };
+  try {
+    let verifiedOtp;
+    try {
+      verifiedOtp = await authRepository.consumeRegisterOtp(
+        email,
+        otp,
+        session,
+      );
+    } catch (error) {
+      if (error?.code === 112) {
+        throw new ApiError(400, AUTH_MESSAGES.INVALID_OR_EXPIRED_OTP);
+      }
+      throw error;
+    }
+
+    if (!verifiedOtp) {
+      throw new ApiError(400, AUTH_MESSAGES.INVALID_OR_EXPIRED_OTP);
+    }
+
+    const newUser = await userService.createWithHashedPassword(
+      {
+        email,
+        ...verifiedOtp.pendingRegistration,
+        role: ROLES.CUSTOMER,
+      },
+      session,
+    );
+
+    await session.commitTransaction();
+
+    return {
+      _id: newUser._id,
+      email: newUser.email,
+      fullName: newUser.fullName,
+      phone: newUser.phone,
+      role: ROLES.CUSTOMER,
+      status: newUser.status,
+    };
+  } catch (error) {
+    await session.abortTransaction();
+    throw error;
+  } finally {
+    session.endSession();
+  }
 };
 
 const requestPasswordResetOtp = async ({ email }) => {
   const user = await userService.getByEmail(email);
 
-  if (user) {
+  if (user && user.status === USER_STATUSES.ACTIVE) {
+    const existingOtp = await authRepository.findPasswordResetOtpByEmail(email);
+    assertOtpCooldown(existingOtp);
+
     const otp = generateOtp();
     await authRepository.createPasswordResetOtp({
       email,
@@ -290,7 +370,7 @@ const requestPasswordResetOtp = async ({ email }) => {
     try {
       await sendPasswordResetOtpEmail(email, otp);
     } catch (error) {
-      await authRepository.deletePasswordResetOtpByEmail(email);
+      await authRepository.deletePasswordResetOtpByEmail(email, otp);
       throw error;
     }
   }
@@ -299,7 +379,7 @@ const requestPasswordResetOtp = async ({ email }) => {
 const resetPasswordWithOtp = async ({ email, otp, newPassword }) => {
   const user = await userService.getByEmail(email);
 
-  if (!user) {
+  if (!user || user.status !== USER_STATUSES.ACTIVE) {
     throw new ApiError(400, AUTH_MESSAGES.INVALID_OR_EXPIRED_OTP);
   }
 
@@ -323,14 +403,14 @@ const login = async ({ email, password }) => {
     throw new ApiError(401, AUTH_MESSAGES.INVALID_CREDENTIALS);
   }
 
-  if (user.status !== USER_STATUSES.ACTIVE) {
-    throw new ApiError(403, AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED);
-  }
-
   const isPasswordValid = await comparePassword(password, user.password);
 
   if (!isPasswordValid) {
     throw new ApiError(401, AUTH_MESSAGES.INVALID_CREDENTIALS);
+  }
+
+  if (user.status !== USER_STATUSES.ACTIVE) {
+    throw new ApiError(403, AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED);
   }
 
   const roleSpecificInfo = await getRoleSpecificInfo(user);
@@ -342,7 +422,7 @@ const login = async ({ email, password }) => {
   };
 
   const accessToken = generateAccessToken(payload);
-  const refreshToken = generateRefreshToken(payload);
+  const refreshToken = generateRefreshToken({ userId: user._id });
 
   await authRepository.createRefreshToken(user._id, refreshToken);
 

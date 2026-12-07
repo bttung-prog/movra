@@ -29,6 +29,9 @@ export const AUTH_MESSAGES = {
   CHANGE_PASSWORD_SUCCESS: "Đổi mật khẩu thành công",
   INVALID_OR_EXPIRED_OTP:
     "Mã OTP không hợp lệ, đã hết hạn hoặc vượt quá số lần thử",
+  OTP_RESEND_TOO_SOON: (seconds) =>
+    `Vui lòng chờ ${seconds} giây trước khi yêu cầu mã OTP mới`,
+  TOO_MANY_REQUESTS: "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.",
   LOGIN_SUCCESS: "Đăng nhập thành công",
   REFRESH_TOKEN_SUCCESS: "Làm mới mã truy cập thành công",
   LOGOUT_SUCCESS: "Đăng xuất thành công",
@@ -38,6 +41,8 @@ export const AUTH_MESSAGES = {
   TOKEN_EXPIRED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
   INVALID_ACCESS_TOKEN: "Mã truy cập không hợp lệ",
   USER_NOT_FOUND: "Không tìm thấy người dùng",
+  CUSTOMER_PROFILE_MISSING:
+    "Tài khoản khách hàng chưa được thiết lập hồ sơ. Vui lòng liên hệ Quản trị viên.",
   DRIVER_PROFILE_MISSING:
     "Tài khoản tài xế chưa được thiết lập hồ sơ. Vui lòng liên hệ Quản trị viên.",
   DRIVER_NO_WAREHOUSE:

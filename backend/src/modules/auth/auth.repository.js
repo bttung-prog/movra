@@ -1,3 +1,5 @@
+import { MAX_OTP_ATTEMPTS } from "../../constants/auth.js";
+
 import RefreshToken from "./refresh_token.js";
 import RegisterOtp from "./registerOtp.js";
 import PasswordResetOtp from "./passwordResetOtp.js";
@@ -32,6 +34,24 @@ const deleteRefreshTokenByUserId = (userId) => {
   return RefreshToken.deleteOne({ userId });
 };
 
+const upsertByUniqueKey = async (Model, filter, update) => {
+  try {
+    return await Model.findOneAndUpdate(filter, update, {
+      new: true,
+      upsert: true,
+    });
+  } catch (error) {
+    if (error?.code !== 11000) {
+      throw error;
+    }
+
+    return Model.findOneAndUpdate(filter, update, {
+      new: true,
+      upsert: true,
+    });
+  }
+};
+
 // ==================== Register OTP ====================
 const createRegisterOtp = ({
   email,
@@ -40,10 +60,10 @@ const createRegisterOtp = ({
   attempts = 0,
   pendingRegistration,
 }) => {
-  return RegisterOtp.findOneAndUpdate(
+  return upsertByUniqueKey(
+    RegisterOtp,
     { email },
     { otp, expiresAt, attempts, pendingRegistration },
-    { new: true, upsert: true },
   );
 };
 
@@ -51,33 +71,36 @@ const findRegisterOtpByEmail = (email) => {
   return RegisterOtp.findOne({ email }).lean();
 };
 
-const deleteRegisterOtpByEmail = (email) => {
-  return RegisterOtp.deleteOne({ email });
+const deleteRegisterOtpByEmail = (email, otp = null) => {
+  return RegisterOtp.deleteOne(otp ? { email, otp } : { email });
 };
 
 const incrementRegisterOtpAttempts = (email) => {
   return RegisterOtp.findOneAndUpdate(
-    { email, expiresAt: { $gt: new Date() }, attempts: { $lt: 5 } },
+    { email, expiresAt: { $gt: new Date() }, attempts: { $lt: MAX_OTP_ATTEMPTS } },
     { $inc: { attempts: 1 } },
-    { new: true },
+    { new: true, timestamps: false },
   ).lean();
 };
 
-const consumeRegisterOtp = (email, otp) => {
-  return RegisterOtp.findOneAndDelete({
-    email,
-    otp,
-    expiresAt: { $gt: new Date() },
-    attempts: { $lt: 5 },
-  }).lean();
+const consumeRegisterOtp = (email, otp, session = null) => {
+  return RegisterOtp.findOneAndDelete(
+    {
+      email,
+      otp,
+      expiresAt: { $gt: new Date() },
+      attempts: { $lt: MAX_OTP_ATTEMPTS },
+    },
+    { session },
+  ).lean();
 };
 
 // ==================== Password Reset OTP ====================
 const createPasswordResetOtp = ({ email, otp, expiresAt, attempts = 0 }) => {
-  return PasswordResetOtp.findOneAndUpdate(
+  return upsertByUniqueKey(
+    PasswordResetOtp,
     { email },
     { otp, expiresAt, attempts },
-    { new: true, upsert: true },
   );
 };
 
@@ -85,15 +108,15 @@ const findPasswordResetOtpByEmail = (email) => {
   return PasswordResetOtp.findOne({ email }).lean();
 };
 
-const deletePasswordResetOtpByEmail = (email) => {
-  return PasswordResetOtp.deleteOne({ email });
+const deletePasswordResetOtpByEmail = (email, otp = null) => {
+  return PasswordResetOtp.deleteOne(otp ? { email, otp } : { email });
 };
 
 const incrementPasswordResetOtpAttempts = (email) => {
   return PasswordResetOtp.findOneAndUpdate(
-    { email, expiresAt: { $gt: new Date() }, attempts: { $lt: 5 } },
+    { email, expiresAt: { $gt: new Date() }, attempts: { $lt: MAX_OTP_ATTEMPTS } },
     { $inc: { attempts: 1 } },
-    { new: true },
+    { new: true, timestamps: false },
   ).lean();
 };
 
@@ -102,7 +125,7 @@ const consumePasswordResetOtp = (email, otp) => {
     email,
     otp,
     expiresAt: { $gt: new Date() },
-    attempts: { $lt: 5 },
+    attempts: { $lt: MAX_OTP_ATTEMPTS },
   }).lean();
 };
 
