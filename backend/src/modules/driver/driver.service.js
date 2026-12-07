@@ -1,8 +1,6 @@
-import mongoose from "mongoose";
-
 import { DRIVER_MESSAGES, USER_MESSAGES } from "../../constants/messages.js";
-import { USER_STATUSES } from "../../constants/userStatuses.js";
 import { ROLES } from "../../constants/roles.js";
+import { USER_STATUSES } from "../../constants/userStatuses.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import { generateCode } from "../../utils/generateCode.js";
@@ -29,12 +27,16 @@ const create = async (
     licenseNumber,
     licenseType,
     licenseExpiryDate,
+    hiredDate,
   },
   session = null,
 ) => {
   const user = await userService.getById(userId, session);
   if (user.role !== ROLES.DRIVER) {
     throw new ApiError(400, USER_MESSAGES.DRIVER_ROLE_INVALID);
+  }
+  if (user.status !== USER_STATUSES.ACTIVE) {
+    throw new ApiError(400, USER_MESSAGES.DRIVER_USER_NOT_ACTIVE);
   }
 
   const conflictDriver = await driverRepository.checkIdentityConflict(
@@ -90,6 +92,7 @@ const create = async (
       licenseNumber,
       licenseType,
       licenseExpiryDate,
+      ...(hiredDate !== undefined ? { hiredDate } : {}),
     },
     session,
   );
@@ -135,8 +138,8 @@ const ensureNoActiveTrips = async (
   }
 };
 
-const updateById = async (driverId, updateData, externalSession = null) => {
-  const existingDriver = await getById(driverId, externalSession);
+const updateById = async (driverId, updateData, session = null) => {
+  const existingDriver = await getById(driverId, session);
   const isDeactivating =
     updateData.status !== undefined &&
     updateData.status !== "active" &&
@@ -149,73 +152,30 @@ const updateById = async (driverId, updateData, externalSession = null) => {
     );
   }
 
-  if (updateData.status === undefined) {
-    return driverRepository.updateById(driverId, updateData, externalSession);
-  }
-
-  const userStatus =
-    updateData.status === "active"
-      ? USER_STATUSES.ACTIVE
-      : USER_STATUSES.INACTIVE;
-  const ownsSession = !externalSession;
-  const session = externalSession || (await mongoose.startSession());
-  if (ownsSession) {
-    session.startTransaction();
+  if (updateData.status === "active") {
+    const userId = existingDriver.userId?._id || existingDriver.userId;
+    const user = await userService.getById(userId, session);
+    if (user.role !== ROLES.DRIVER || user.status !== USER_STATUSES.ACTIVE) {
+      throw new ApiError(400, USER_MESSAGES.DRIVER_USER_NOT_ACTIVE);
+    }
   }
 
   try {
-    const updatedDriver = await driverRepository.updateById(
-      driverId,
-      updateData,
-      session,
-    );
-
-    await userService.updateStatus(
-      existingDriver.userId?._id || existingDriver.userId,
-      userStatus,
-      session,
-    );
-
-    if (ownsSession) {
-      await session.commitTransaction();
-    }
-
-    return updatedDriver;
+    return await driverRepository.updateById(driverId, updateData, session);
   } catch (error) {
-    if (ownsSession) {
-      await session.abortTransaction();
+    if (error?.code !== 11000) {
+      throw error;
     }
-    throw error;
-  } finally {
-    if (ownsSession) {
-      session.endSession();
+
+    if (error.keyPattern?.idCardNumber || error.keyValue?.idCardNumber) {
+      throw new ApiError(409, DRIVER_MESSAGES.ID_CARD_EXISTS);
     }
-  }
-};
 
-const deleteById = async (driverId) => {
-  const driver = await getById(driverId);
-  await ensureNoActiveTrips(driverId);
+    if (error.keyPattern?.licenseNumber || error.keyValue?.licenseNumber) {
+      throw new ApiError(409, DRIVER_MESSAGES.LICENSE_EXISTS);
+    }
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
-  try {
-    const deletedDriver = await driverRepository.deleteById(driverId, session);
-
-    await userService.updateStatus(
-      driver.userId?._id || driver.userId,
-      USER_STATUSES.INACTIVE,
-      session,
-    );
-
-    await session.commitTransaction();
-
-    return deletedDriver;
-  } catch (error) {
-    await session.abortTransaction();
-    throw error;
-  } finally {
-    session.endSession();
+    throw new ApiError(409, DRIVER_MESSAGES.IDENTITY_CONFLICT);
   }
 };
 
@@ -243,8 +203,8 @@ const getByCode = async (driverCode) => {
   return driver;
 };
 
-const updateStatus = async (driverId, status, externalSession = null) => {
-  return updateById(driverId, { status }, externalSession);
+const updateStatus = async (driverId, status, session = null) => {
+  return updateById(driverId, { status }, session);
 };
 
 const renewLicense = async (driverId, newExpiryDate) => {
@@ -269,7 +229,6 @@ export default {
   getByUserId,
   updateById,
   updateStatus,
-  deleteById,
   getByCode,
   renewLicense,
   lockForTripSchedule,

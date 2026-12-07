@@ -146,8 +146,6 @@ const updateStatus = async (fleetManagerId, status, session = null) => {
   return updatedFleetManager;
 };
 
-const deleteById = (fleetManagerId) => updateStatus(fleetManagerId, "inactive");
-
 export default {
   create,
   getAll,
@@ -156,5 +154,4 @@ export default {
   getByCode,
   getMyProfile,
   updateStatus,
-  deleteById,
 };

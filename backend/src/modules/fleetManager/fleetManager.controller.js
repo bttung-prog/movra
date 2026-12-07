@@ -98,39 +98,6 @@ const getMyProfile = async (req, res, next) => {
   }
 };
 
-const updateStatus = async (req, res, next) => {
-  try {
-    const fleetManager = await fleetManagerService.updateStatus(
-      req.params.fleetManagerId,
-      req.body.status,
-    );
-
-    return ApiResponse.success(
-      res,
-      fleetManager,
-      FLEET_MANAGER_MESSAGES.UPDATE_STATUS_SUCCESS,
-    );
-  } catch (error) {
-    next(error);
-  }
-};
-
-const deleteById = async (req, res, next) => {
-  try {
-    const fleetManager = await fleetManagerService.deleteById(
-      req.params.fleetManagerId,
-    );
-
-    return ApiResponse.success(
-      res,
-      fleetManager,
-      FLEET_MANAGER_MESSAGES.DELETE_SUCCESS,
-    );
-  } catch (error) {
-    next(error);
-  }
-};
-
 export default {
   create,
   getAll,
@@ -138,6 +105,4 @@ export default {
   getByUserId,
   getByCode,
   getMyProfile,
-  updateStatus,
-  deleteById,
 };

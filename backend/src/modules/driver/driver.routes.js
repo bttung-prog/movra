@@ -41,14 +41,6 @@ driverRouter.get(
 );
 
 driverRouter.patch(
-  "/:driverId/status",
-  authorize(ROLES.ADMIN),
-  validate(driverValidator.driverIdParamSchema, "params"),
-  validate(driverValidator.updateStatusSchema),
-  driverController.updateStatus,
-);
-
-driverRouter.patch(
   "/:driverId/renew-license",
   authorize(ROLES.ADMIN, ROLES.FLEET_MANAGER),
   validate(driverValidator.driverIdParamSchema, "params"),
@@ -62,13 +54,6 @@ driverRouter.patch(
   validate(driverValidator.driverIdParamSchema, "params"),
   validate(driverValidator.updateSchema),
   driverController.update,
-);
-
-driverRouter.delete(
-  "/:driverId",
-  authorize(ROLES.ADMIN),
-  validate(driverValidator.driverIdParamSchema, "params"),
-  driverController.remove,
 );
 
 export default driverRouter;

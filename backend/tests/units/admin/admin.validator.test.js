@@ -41,6 +41,12 @@ describe("adminValidator.createUserSchema", () => {
         password: "123",
       }).error,
     ).toBeDefined();
+    expect(
+      adminValidator.createUserSchema.validate({
+        ...validUser,
+        fullName: "   ",
+      }).error,
+    ).toBeDefined();
   });
 
   it("requires the matching role data for staff accounts", () => {
@@ -97,6 +103,9 @@ describe("adminValidator.updateUserSchema", () => {
     expect(
       adminValidator.updateUserSchema.validate({ phone: "123" }).error,
     ).toBeDefined();
+    expect(
+      adminValidator.updateUserSchema.validate({ fullName: "   " }).error,
+    ).toBeDefined();
   });
 });
 
@@ -111,6 +120,24 @@ describe("adminValidator.changeRoleUserSchema", () => {
         driverData: validDriverData,
       }).error,
     ).toBeUndefined();
+    expect(
+      adminValidator.changeRoleUserSchema.validate({
+        role: "driver",
+        driverData: { ...validDriverData, licenseType: "INVALID" },
+      }).error,
+    ).toBeDefined();
+    expect(
+      adminValidator.changeRoleUserSchema.validate({
+        role: "driver",
+        driverData: { ...validDriverData, dateOfBirth: "2099-01-01" },
+      }).error,
+    ).toBeDefined();
+    expect(
+      adminValidator.changeRoleUserSchema.validate({
+        role: "driver",
+        driverData: { ...validDriverData, address: "   " },
+      }).error,
+    ).toBeDefined();
   });
 
   it("requires matching role data when changing to warehouse_staff or dispatcher", () => {
@@ -174,6 +201,9 @@ describe("adminValidator status, password, ID, and query schemas", () => {
       adminValidator.resetPasswordSchema.validate({ newPassword: "short" })
         .error,
     ).toBeDefined();
+    expect(
+      adminValidator.resetPasswordSchema.validate({}).error?.details[0].message,
+    ).toBe("New password is required");
     expect(
       adminValidator.paramUserIdSchema.validate({ userId }).error,
     ).toBeUndefined();

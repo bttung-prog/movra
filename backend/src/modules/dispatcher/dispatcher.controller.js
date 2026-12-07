@@ -129,38 +129,6 @@ const updateById = async (req, res, next) => {
   }
 };
 
-const deleteById = async (req, res, next) => {
-  try {
-    const dispatcher = await dispatcherService.deleteById(
-      req.params.dispatcherId,
-    );
-
-    return ApiResponse.success(
-      res,
-      dispatcher,
-      DISPATCHER_MESSAGES.DELETE_SUCCESS,
-    );
-  } catch (error) {
-    next(error);
-  }
-};
-
-const restoreById = async (req, res, next) => {
-  try {
-    const dispatcher = await dispatcherService.restoreById(
-      req.params.dispatcherId,
-    );
-
-    return ApiResponse.success(
-      res,
-      dispatcher,
-      DISPATCHER_MESSAGES.RESTORE_SUCCESS,
-    );
-  } catch (error) {
-    next(error);
-  }
-};
-
 const transferWarehouse = async (req, res, next) => {
   try {
     const dispatcher = await dispatcherService.transferWarehouse(
@@ -172,23 +140,6 @@ const transferWarehouse = async (req, res, next) => {
       res,
       dispatcher,
       DISPATCHER_MESSAGES.TRANSFER_WAREHOUSE_SUCCESS,
-    );
-  } catch (error) {
-    next(error);
-  }
-};
-
-const updateStatus = async (req, res, next) => {
-  try {
-    const dispatcher = await dispatcherService.updateStatus(
-      req.params.dispatcherId,
-      req.body.status,
-    );
-
-    return ApiResponse.success(
-      res,
-      dispatcher,
-      DISPATCHER_MESSAGES.UPDATE_STATUS_SUCCESS,
     );
   } catch (error) {
     next(error);
@@ -238,10 +189,7 @@ export default {
   getByCode,
   getMyProfile,
   updateById,
-  deleteById,
-  restoreById,
   transferWarehouse,
-  updateStatus,
   getDashboardStats,
   getResources,
 };

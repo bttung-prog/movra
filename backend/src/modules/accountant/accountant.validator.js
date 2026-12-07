@@ -24,15 +24,10 @@ const queryAccountantSchema = Joi.object({
   status: Joi.string().valid("active", "inactive"),
 });
 
-const updateStatusSchema = Joi.object({
-  status: Joi.string().valid("active", "inactive").required(),
-});
-
 export default {
   createAccountantSchema,
   paramAccountantIdSchema,
   paramUserIdSchema,
   paramCodeSchema,
   queryAccountantSchema,
-  updateStatusSchema,
 };

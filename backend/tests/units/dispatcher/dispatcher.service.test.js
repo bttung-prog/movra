@@ -239,8 +239,8 @@ describe("dispatcherService profile lookups and updates", () => {
     );
   });
 
-  it("deactivates, restores, and transfers dispatcher profiles", async () => {
-    await dispatcherService.deleteById(dispatcherId);
+  it("deactivates and transfers dispatcher profiles", async () => {
+    await dispatcherService.updateStatus(dispatcherId, "inactive");
     expect(mocks.updateById).toHaveBeenCalledWith(
       dispatcherId,
       { status: "inactive" },

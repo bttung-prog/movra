@@ -24,15 +24,10 @@ const queryFleetManagerSchema = Joi.object({
   status: Joi.string().valid("active", "inactive"),
 });
 
-const updateStatusSchema = Joi.object({
-  status: Joi.string().valid("active", "inactive").required(),
-});
-
 export default {
   createFleetManagerSchema,
   paramFleetManagerIdSchema,
   paramUserIdSchema,
   paramCodeSchema,
   queryFleetManagerSchema,
-  updateStatusSchema,
 };

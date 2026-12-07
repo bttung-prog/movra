@@ -51,10 +51,6 @@ const updateSchema = Joi.object({
     "object.min": "At least one field must be provided for update",
   });
 
-const updateStatusSchema = Joi.object({
-  status: Joi.string().valid("active", "inactive", "suspended").required(),
-});
-
 const renewLicenseSchema = Joi.object({
   newExpiryDate: Joi.date().greater("now").required(),
 });
@@ -76,7 +72,6 @@ const getAllSchema = Joi.object({
 export default {
   createSchema,
   updateSchema,
-  updateStatusSchema,
   renewLicenseSchema,
   driverIdParamSchema,
   driverCodeParamSchema,

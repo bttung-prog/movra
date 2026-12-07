@@ -27,11 +27,4 @@ describe("fleetManagerValidator", () => {
     expect(error).toBeUndefined();
     expect(value).toEqual({ page: 1, limit: 10, status: "active" });
   });
-
-  it("rejects invalid status in updateStatusSchema", () => {
-    const { error } = fleetManagerValidator.updateStatusSchema.validate({
-      status: "suspended",
-    });
-    expect(error).toBeDefined();
-  });
 });

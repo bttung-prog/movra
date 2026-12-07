@@ -51,19 +51,4 @@ fleetManagerRouter.get(
   fleetManagerController.getById,
 );
 
-fleetManagerRouter.patch(
-  "/:fleetManagerId/status",
-  authorize(ROLES.ADMIN),
-  validate(fleetManagerValidator.paramFleetManagerIdSchema, "params"),
-  validate(fleetManagerValidator.updateStatusSchema),
-  fleetManagerController.updateStatus,
-);
-
-fleetManagerRouter.delete(
-  "/:fleetManagerId",
-  authorize(ROLES.ADMIN),
-  validate(fleetManagerValidator.paramFleetManagerIdSchema, "params"),
-  fleetManagerController.deleteById,
-);
-
 export default fleetManagerRouter;

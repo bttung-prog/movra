@@ -86,37 +86,6 @@ const getMyProfile = async (req, res, next) => {
   }
 };
 
-const updateStatus = async (req, res, next) => {
-  try {
-    const accountant = await accountantService.updateStatus(
-      req.params.accountantId,
-      req.body.status,
-    );
-    return ApiResponse.success(
-      res,
-      accountant,
-      ACCOUNTANT_MESSAGES.UPDATE_STATUS_SUCCESS,
-    );
-  } catch (error) {
-    next(error);
-  }
-};
-
-const deleteById = async (req, res, next) => {
-  try {
-    const accountant = await accountantService.deleteById(
-      req.params.accountantId,
-    );
-    return ApiResponse.success(
-      res,
-      accountant,
-      ACCOUNTANT_MESSAGES.DELETE_SUCCESS,
-    );
-  } catch (error) {
-    next(error);
-  }
-};
-
 export default {
   create,
   getAll,
@@ -124,6 +93,4 @@ export default {
   getByUserId,
   getByCode,
   getMyProfile,
-  updateStatus,
-  deleteById,
 };

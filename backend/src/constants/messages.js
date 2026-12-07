@@ -65,8 +65,14 @@ export const USER_MESSAGES = {
   OLD_PASSWORD_INCORRECT: "Mật khẩu cũ không chính xác",
   DRIVER_DATA_REQUIRED: "Thông tin tài xế là bắt buộc khi vai trò là tài xế",
   DRIVER_ROLE_INVALID: "Người dùng phải có vai trò tài xế để tạo hồ sơ tài xế",
+  DRIVER_USER_NOT_ACTIVE:
+    "Chỉ tài khoản tài xế đang hoạt động mới được tạo hồ sơ",
   STAFF_DATA_REQUIRED:
     "Thông tin nhân viên là bắt buộc khi vai trò là nhân viên kho",
+  STAFF_ROLE_INVALID:
+    "Người dùng phải có vai trò nhân viên kho để tạo hồ sơ nhân viên kho",
+  STAFF_USER_NOT_ACTIVE:
+    "Chỉ tài khoản nhân viên kho đang hoạt động mới được tạo hồ sơ",
   DISPATCHER_DATA_REQUIRED:
     "Thông tin điều phối viên là bắt buộc khi vai trò là điều phối viên",
   DISPATCHER_ROLE_INVALID:

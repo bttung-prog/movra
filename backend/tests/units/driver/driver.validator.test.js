@@ -73,26 +73,6 @@ describe("driverValidator.updateSchema", () => {
   });
 });
 
-describe("driverValidator.updateStatusSchema", () => {
-  it.each(["active", "inactive", "suspended"])(
-    "accepts valid driver status %s",
-    (status) => {
-      expect(
-        driverValidator.updateStatusSchema.validate({ status }).error,
-      ).toBeUndefined();
-    },
-  );
-
-  it.each([
-    ["missing status", {}],
-    ["unsupported status", { status: "retired" }],
-  ])("rejects %s", (_case, payload) => {
-    expect(
-      driverValidator.updateStatusSchema.validate(payload).error,
-    ).toBeDefined();
-  });
-});
-
 describe("driverValidator.renewLicenseSchema", () => {
   it("requires a future expiry date", () => {
     expect(

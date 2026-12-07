@@ -15,12 +15,6 @@ const createSchema = Joi.object({
   }),
 });
 
-const updateSchema = Joi.object({
-  status: Joi.string().valid("active", "inactive").messages({
-    "any.only": "Status must be either 'active' or 'inactive'",
-  }),
-}).min(1);
-
 const transferWarehouseSchema = Joi.object({
   warehouseId: Joi.string().pattern(objectIdPattern).required().messages({
     "any.required": "Warehouse ID is required",
@@ -76,7 +70,6 @@ const querySchema = Joi.object({
 
 export default {
   createSchema,
-  updateSchema,
   transferWarehouseSchema,
   paramSchema,
   paramUserIdSchema,

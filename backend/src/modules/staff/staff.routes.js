@@ -59,26 +59,4 @@ staffRouter.patch(
   staffController.transferWarehouse,
 );
 
-staffRouter.patch(
-  "/:staffId/restore",
-  authorize(ROLES.ADMIN),
-  validate(staffValidator.paramSchema, "params"),
-  staffController.restoreById,
-);
-
-staffRouter.patch(
-  "/:staffId",
-  authorize(ROLES.ADMIN),
-  validate(staffValidator.paramSchema, "params"),
-  validate(staffValidator.updateSchema),
-  staffController.updateById,
-);
-
-staffRouter.delete(
-  "/:staffId",
-  authorize(ROLES.ADMIN),
-  validate(staffValidator.paramSchema, "params"),
-  staffController.deleteById,
-);
-
 export default staffRouter;

@@ -33,39 +33,27 @@ describe("dispatcherValidator update schemas", () => {
     expect(
       dispatcherValidator.updateSchema.validate({
         warehouseId,
-        status: "suspended",
       }).error,
     ).toBeUndefined();
     expect(
       dispatcherValidator.transferWarehouseSchema.validate({ warehouseId })
         .error,
     ).toBeUndefined();
-    expect(
-      dispatcherValidator.updateStatusSchema.validate({ status: "inactive" })
-        .error,
-    ).toBeUndefined();
   });
 
-  it("rejects malformed warehouse IDs and unsupported statuses", () => {
+  it("rejects malformed warehouse IDs and disallowed status updates", () => {
     expect(
       dispatcherValidator.updateSchema.validate({
         warehouseId: "warehouse-1",
       }).error,
     ).toBeDefined();
     expect(
-      dispatcherValidator.updateSchema.validate({ status: "deleted" }).error,
+      dispatcherValidator.updateSchema.validate({ status: "inactive" }).error,
     ).toBeDefined();
     expect(
       dispatcherValidator.transferWarehouseSchema.validate({
         warehouseId: "bad-id",
       }).error,
-    ).toBeDefined();
-    expect(
-      dispatcherValidator.updateStatusSchema.validate({}).error,
-    ).toBeDefined();
-    expect(
-      dispatcherValidator.updateStatusSchema.validate({ status: "deleted" })
-        .error,
     ).toBeDefined();
   });
 });

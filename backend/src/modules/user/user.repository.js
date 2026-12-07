@@ -58,13 +58,6 @@ const buildSearchFilter = (keyword) => ({
   ],
 });
 
-const search = (keyword) => {
-  return User.find(buildSearchFilter(keyword))
-    .limit(50)
-    .select("-password")
-    .lean();
-};
-
 const searchPaginated = (
   keyword,
   { skip = 0, limit = 10, filter = {} } = {},
@@ -106,7 +99,6 @@ export default {
   findPassword,
   findAll,
   countAll,
-  search,
   searchPaginated,
   countSearch,
   findActiveUserIdsByRole,

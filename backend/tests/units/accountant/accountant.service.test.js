@@ -231,20 +231,3 @@ describe("accountantService.updateStatus", () => {
     );
   });
 });
-
-describe("accountantService.deleteById", () => {
-  it("marks accountant inactive", async () => {
-    await expect(
-      accountantService.deleteById("accountant-1"),
-    ).resolves.toMatchObject({
-      _id: "accountant-1",
-      status: USER_STATUSES.INACTIVE,
-    });
-
-    expect(mocks.updateById).toHaveBeenCalledWith(
-      "accountant-1",
-      { status: USER_STATUSES.INACTIVE },
-      null,
-    );
-  });
-});

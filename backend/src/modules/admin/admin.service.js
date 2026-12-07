@@ -21,8 +21,11 @@ const getUserById = async (userId) => {
   return userService.getById(userId);
 };
 
-const searchUsers = async (keyword) => {
-  return userService.search(keyword);
+const searchUsers = async (
+  keyword,
+  { filter = {}, page = 1, limit = 10 } = {},
+) => {
+  return userService.searchPaginated(keyword, { filter, page, limit });
 };
 
 // updateData: {email, phone, fullName}
@@ -47,6 +50,7 @@ const changeRoleUser = async (targetUserId, roleData = {}, currentAdminId) => {
 
   const nextRole = updatedUser?.role || role;
   if (existingUser.role !== nextRole) {
+    await authService.revokeRefreshTokenByUserId(targetUserId);
     await accountNotificationService.notifyRoleChanged({
       user: updatedUser,
       userId: targetUserId,
@@ -68,7 +72,14 @@ const changeStatusUser = async (targetUserId, status, currentAdminId) => {
     throw new ApiError(400, ADMIN_MESSAGES.CANNOT_DEACTIVATE_SELF);
   }
 
-  return userService.updateStatus(targetUserId, status);
+  const updatedUser = await userService.updateStatus(targetUserId, status);
+  const nextStatus = updatedUser?.status || status;
+
+  if (nextStatus !== USER_STATUSES.ACTIVE) {
+    await authService.revokeRefreshTokenByUserId(targetUserId);
+  }
+
+  return updatedUser;
 };
 
 const resetPassword = async (userId, newPassword) => {
