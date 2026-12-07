@@ -60,16 +60,6 @@ const update = async (req, res, next) => {
   }
 };
 
-const remove = async (req, res, next) => {
-  try {
-    const driver = await driverService.deleteById(req.params.driverId);
-
-    return ApiResponse.success(res, driver, DRIVER_MESSAGES.DELETE_SUCCESS);
-  } catch (error) {
-    next(error);
-  }
-};
-
 const getByCode = async (req, res, next) => {
   try {
     const driver = await driverService.getByCode(req.params.driverCode);
@@ -88,23 +78,6 @@ const getMyProfile = async (req, res, next) => {
       res,
       driver,
       DRIVER_MESSAGES.GET_PROFILE_SUCCESS,
-    );
-  } catch (error) {
-    next(error);
-  }
-};
-
-const updateStatus = async (req, res, next) => {
-  try {
-    const driver = await driverService.updateStatus(
-      req.params.driverId,
-      req.body.status,
-    );
-
-    return ApiResponse.success(
-      res,
-      driver,
-      DRIVER_MESSAGES.UPDATE_STATUS_SUCCESS,
     );
   } catch (error) {
     next(error);
@@ -134,8 +107,6 @@ export default {
   getById,
   getMyProfile,
   update,
-  updateStatus,
-  remove,
   getByCode,
   renewLicense,
 };

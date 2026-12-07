@@ -10,30 +10,28 @@ import adminController from "./admin.controller.js";
 
 const adminRouter = express.Router();
 
+adminRouter.use(authorize(ROLES.ADMIN));
+
 adminRouter.post(
   "/users",
-  authorize(ROLES.ADMIN),
   validate(adminValidator.createUserSchema),
   adminController.createUser,
 );
 
 adminRouter.get(
   "/users",
-  authorize(ROLES.ADMIN),
   validate(adminValidator.queryUserSchema, "query"),
   adminController.getAllUsers,
 );
 
 adminRouter.get(
   "/users/:userId",
-  authorize(ROLES.ADMIN),
   validate(adminValidator.paramUserIdSchema, "params"),
   adminController.getUserById,
 );
 
 adminRouter.patch(
   "/users/:userId/role",
-  authorize(ROLES.ADMIN),
   validate(adminValidator.paramUserIdSchema, "params"),
   validate(adminValidator.changeRoleUserSchema),
   adminController.changeRoleUser,
@@ -41,7 +39,6 @@ adminRouter.patch(
 
 adminRouter.patch(
   "/users/:userId/status",
-  authorize(ROLES.ADMIN),
   validate(adminValidator.paramUserIdSchema, "params"),
   validate(adminValidator.changeStatusUserSchema),
   adminController.changeStatusUser,
@@ -49,7 +46,6 @@ adminRouter.patch(
 
 adminRouter.patch(
   "/users/:userId/reset-password",
-  authorize(ROLES.ADMIN),
   validate(adminValidator.paramUserIdSchema, "params"),
   validate(adminValidator.resetPasswordSchema),
   adminController.resetPassword,
@@ -57,7 +53,6 @@ adminRouter.patch(
 
 adminRouter.patch(
   "/users/:userId",
-  authorize(ROLES.ADMIN),
   validate(adminValidator.paramUserIdSchema, "params"),
   validate(adminValidator.updateUserSchema),
   adminController.updateUser,

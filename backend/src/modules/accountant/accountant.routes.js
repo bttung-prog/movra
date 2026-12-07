@@ -51,19 +51,4 @@ accountantRouter.get(
   accountantController.getById,
 );
 
-accountantRouter.patch(
-  "/:accountantId/status",
-  authorize(ROLES.ADMIN),
-  validate(accountantValidator.paramAccountantIdSchema, "params"),
-  validate(accountantValidator.updateStatusSchema),
-  accountantController.updateStatus,
-);
-
-accountantRouter.delete(
-  "/:accountantId",
-  authorize(ROLES.ADMIN),
-  validate(accountantValidator.paramAccountantIdSchema, "params"),
-  accountantController.deleteById,
-);
-
 export default accountantRouter;

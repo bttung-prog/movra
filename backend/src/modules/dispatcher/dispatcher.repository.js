@@ -37,8 +37,10 @@ const findActiveByWarehouseId = (warehouseId) => {
     .lean();
 };
 
-const findById = (dispatcherId) => {
-  return Dispatcher.findById(dispatcherId).populate(POPULATE_FIELDS).lean();
+const findById = (dispatcherId, session = null) => {
+  return Dispatcher.findById(dispatcherId, null, { session })
+    .populate(POPULATE_FIELDS)
+    .lean();
 };
 
 const findByUserId = (userId, session = null) => {

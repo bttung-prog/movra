@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   updateRole: vi.fn(),
   updateStatus: vi.fn(),
   getById: vi.fn(),
+  searchPaginated: vi.fn(),
   updatePasswordHash: vi.fn(),
   createAuthUser: vi.fn(),
   revokeRefreshTokenByUserId: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("../../../src/modules/auth/auth.service.js", () => ({
 vi.mock("../../../src/modules/user/user.service.js", () => ({
   default: {
     getById: mocks.getById,
+    searchPaginated: mocks.searchPaginated,
     updateById: mocks.updateById,
     updateRole: mocks.updateRole,
     updateStatus: mocks.updateStatus,
@@ -78,6 +80,30 @@ describe("adminService password operations", () => {
   });
 });
 
+describe("adminService.searchUsers", () => {
+  it("delegates paginated search with filter, page, and limit to user service", async () => {
+    const paginatedResult = {
+      data: [{ _id: "user-1" }],
+      pagination: { page: 2, limit: 10, totalUsers: 15, totalPages: 2 },
+    };
+    mocks.searchPaginated.mockResolvedValue(paginatedResult);
+
+    await expect(
+      adminService.searchUsers("an", {
+        filter: { role: ROLES.DRIVER, status: USER_STATUSES.ACTIVE },
+        page: 2,
+        limit: 10,
+      }),
+    ).resolves.toEqual(paginatedResult);
+
+    expect(mocks.searchPaginated).toHaveBeenCalledWith("an", {
+      filter: { role: ROLES.DRIVER, status: USER_STATUSES.ACTIVE },
+      page: 2,
+      limit: 10,
+    });
+  });
+});
+
 describe("adminService.updateUser", () => {
   it("delegates user update to user service", async () => {
     const updateData = { fullName: "New Name" };
@@ -121,10 +147,11 @@ describe("adminService.changeRoleUser", () => {
     expect(mocks.updateRole).toHaveBeenCalledWith("admin-1", ROLES.ADMIN, {
       dispatcherData: roleData.dispatcherData,
     });
+    expect(mocks.revokeRefreshTokenByUserId).not.toHaveBeenCalled();
     expect(mocks.notifyRoleChanged).not.toHaveBeenCalled();
   });
 
-  it("notifies the target user when the role actually changes", async () => {
+  it("revokes refresh tokens and notifies the target user when the role actually changes", async () => {
     const updatedUser = { _id: "user-1", role: ROLES.DRIVER };
     mocks.getById.mockResolvedValueOnce({
       _id: "user-1",
@@ -138,6 +165,7 @@ describe("adminService.changeRoleUser", () => {
       "admin-1",
     );
 
+    expect(mocks.revokeRefreshTokenByUserId).toHaveBeenCalledWith("user-1");
     expect(mocks.notifyRoleChanged).toHaveBeenCalledWith({
       user: updatedUser,
       userId: "user-1",
@@ -161,12 +189,14 @@ describe("adminService.changeStatusUser", () => {
     expect(mocks.updateStatus).not.toHaveBeenCalled();
   });
 
-  it("allows an admin to remain active and forwards status changes for other users", async () => {
+  it("allows an admin to remain active and revokes refresh tokens when locking or deactivating users", async () => {
     mocks.updateStatus.mockResolvedValue({ id: "user-1" });
 
     await expect(
       adminService.changeStatusUser("admin-1", USER_STATUSES.ACTIVE, "admin-1"),
     ).resolves.toMatchObject({ id: "user-1" });
+    expect(mocks.revokeRefreshTokenByUserId).not.toHaveBeenCalled();
+
     await adminService.changeStatusUser(
       "user-1",
       USER_STATUSES.LOCKED,
@@ -183,5 +213,7 @@ describe("adminService.changeStatusUser", () => {
       "user-1",
       USER_STATUSES.LOCKED,
     );
+    expect(mocks.revokeRefreshTokenByUserId).toHaveBeenCalledTimes(1);
+    expect(mocks.revokeRefreshTokenByUserId).toHaveBeenCalledWith("user-1");
   });
 });

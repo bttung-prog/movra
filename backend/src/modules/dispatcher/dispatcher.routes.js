@@ -75,33 +75,11 @@ dispatcherRouter.patch(
 );
 
 dispatcherRouter.patch(
-  "/:dispatcherId/status",
-  authorize(ROLES.ADMIN),
-  validate(dispatcherValidator.paramSchema, "params"),
-  validate(dispatcherValidator.updateStatusSchema),
-  dispatcherController.updateStatus,
-);
-
-dispatcherRouter.patch(
-  "/:dispatcherId/restore",
-  authorize(ROLES.ADMIN),
-  validate(dispatcherValidator.paramSchema, "params"),
-  dispatcherController.restoreById,
-);
-
-dispatcherRouter.patch(
   "/:dispatcherId",
   authorize(ROLES.ADMIN),
   validate(dispatcherValidator.paramSchema, "params"),
   validate(dispatcherValidator.updateSchema),
   dispatcherController.updateById,
-);
-
-dispatcherRouter.delete(
-  "/:dispatcherId",
-  authorize(ROLES.ADMIN),
-  validate(dispatcherValidator.paramSchema, "params"),
-  dispatcherController.deleteById,
 );
 
 export default dispatcherRouter;

@@ -33,16 +33,6 @@ const updateById = (driverId, updateData, session = null) => {
     .lean();
 };
 
-const deleteById = (driverId, session = null) => {
-  return Driver.findByIdAndUpdate(
-    driverId,
-    { status: "inactive" },
-    { new: true, session },
-  )
-    .populate("userId", "email fullName phone")
-    .lean();
-};
-
 const findByCode = (driverCode) => {
   return Driver.findOne({ driverCode })
     .populate("userId", "email fullName phone")
@@ -93,7 +83,6 @@ export default {
   findById,
   findByUserId,
   updateById,
-  deleteById,
   findByCode,
   renewLicense,
   checkIdentityConflict,

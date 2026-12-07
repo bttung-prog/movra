@@ -62,26 +62,6 @@ const updateById = (staffId, updateData, session = null) => {
     .lean();
 };
 
-const deleteById = (staffId) => {
-  return WarehouseStaff.findByIdAndUpdate(
-    staffId,
-    { status: "inactive" },
-    { new: true },
-  )
-    .populate(POPULATE_FIELDS)
-    .lean();
-};
-
-const restoreById = (staffId) => {
-  return WarehouseStaff.findByIdAndUpdate(
-    staffId,
-    { status: "active" },
-    { new: true },
-  )
-    .populate(POPULATE_FIELDS)
-    .lean();
-};
-
 const transferWarehouse = (staffId, warehouseId, session = null) => {
   return WarehouseStaff.findByIdAndUpdate(
     staffId,
@@ -90,13 +70,6 @@ const transferWarehouse = (staffId, warehouseId, session = null) => {
   )
     .populate(POPULATE_FIELDS)
     .lean();
-};
-
-const checkIdentity = async ({ userId, warehouseId }) => {
-  return WarehouseStaff.findOne({
-    userId,
-    warehouseId,
-  }).lean();
 };
 
 export default {
@@ -108,8 +81,5 @@ export default {
   findByUserId,
   findByCode,
   updateById,
-  deleteById,
-  restoreById,
   transferWarehouse,
-  checkIdentity,
 };

@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   countAll: vi.fn(),
   findById: vi.fn(),
   updateById: vi.fn(),
-  deleteById: vi.fn(),
   findByUserId: vi.fn(),
   renewLicense: vi.fn(),
   generateCode: vi.fn(),
@@ -37,7 +36,6 @@ vi.mock("../../../src/modules/driver/driver.repository.js", () => ({
     countAll: mocks.countAll,
     findById: mocks.findById,
     updateById: mocks.updateById,
-    deleteById: mocks.deleteById,
     findByUserId: mocks.findByUserId,
     renewLicense: mocks.renewLicense,
   },
@@ -52,6 +50,7 @@ import {
   USER_MESSAGES,
 } from "../../../src/constants/messages.js";
 import { ROLES } from "../../../src/constants/roles.js";
+import { USER_STATUSES } from "../../../src/constants/userStatuses.js";
 import driverService from "../../../src/modules/driver/driver.service.js";
 
 const driverId = "driver-1";
@@ -76,7 +75,10 @@ const existingDriver = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.getUserById.mockResolvedValue({ role: ROLES.DRIVER });
+  mocks.getUserById.mockResolvedValue({
+    role: ROLES.DRIVER,
+    status: USER_STATUSES.ACTIVE,
+  });
   mocks.checkIdentityConflict.mockResolvedValue(null);
   mocks.findByCode.mockResolvedValue(null);
   mocks.generateCode.mockReturnValue("DR-0001");
@@ -114,14 +116,47 @@ describe("driverService.create", () => {
     );
   });
 
-  it("rejects a user whose role is not driver", async () => {
-    mocks.getUserById.mockResolvedValue({ role: ROLES.CUSTOMER });
+  it("forwards hiredDate when provided during driver creation", async () => {
+    const hiredDate = new Date("2025-05-01T00:00:00.000Z");
+
+    await driverService.create({
+      ...validCreatePayload,
+      hiredDate,
+    });
+
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ...validCreatePayload,
+        driverCode: "DR-0001",
+        hiredDate,
+      }),
+      null,
+    );
+  });
+
+  it("rejects a user whose role is not driver or whose account is inactive", async () => {
+    mocks.getUserById.mockResolvedValueOnce({
+      role: ROLES.CUSTOMER,
+      status: USER_STATUSES.ACTIVE,
+    });
 
     await expect(
       driverService.create(validCreatePayload),
     ).rejects.toMatchObject({
       statusCode: 400,
       message: USER_MESSAGES.DRIVER_ROLE_INVALID,
+    });
+
+    mocks.getUserById.mockResolvedValueOnce({
+      role: ROLES.DRIVER,
+      status: USER_STATUSES.INACTIVE,
+    });
+
+    await expect(
+      driverService.create(validCreatePayload),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: USER_MESSAGES.DRIVER_USER_NOT_ACTIVE,
     });
     expect(mocks.create).not.toHaveBeenCalled();
   });
@@ -224,24 +259,20 @@ describe("driverService.getById and updateById", () => {
     expect(mocks.updateById).not.toHaveBeenCalled();
   });
 
-  it("updates driver status and syncs the linked user status using an external session", async () => {
+  it("updates driver status within the provided session without looping back to user status", async () => {
     const session = { id: "tx-1" };
-    const updatedDriver = { ...existingDriver, status: "suspended" };
+    const updatedDriver = { ...existingDriver, status: "inactive" };
     mocks.updateById.mockResolvedValue(updatedDriver);
 
     await expect(
-      driverService.updateStatus(driverId, "suspended", session),
+      driverService.updateStatus(driverId, "inactive", session),
     ).resolves.toEqual(updatedDriver);
     expect(mocks.updateById).toHaveBeenCalledWith(
       driverId,
-      { status: "suspended" },
+      { status: "inactive" },
       session,
     );
-    expect(mocks.updateUserStatus).toHaveBeenCalledWith(
-      "user-1",
-      "inactive",
-      session,
-    );
+    expect(mocks.updateUserStatus).not.toHaveBeenCalled();
   });
 
   it("updates driver data when there are no active trips to prevent the change", async () => {
@@ -255,19 +286,35 @@ describe("driverService.getById and updateById", () => {
     expect(mocks.updateById).toHaveBeenCalledWith(driverId, update, null);
     expect(mocks.countActiveTripsByDriverId).not.toHaveBeenCalled();
   });
+
+  it("maps duplicate idCardNumber and licenseNumber errors on updateById to 409", async () => {
+    mocks.updateById.mockRejectedValueOnce({
+      code: 11000,
+      keyPattern: { idCardNumber: 1 },
+    });
+
+    await expect(
+      driverService.updateById(driverId, { idCardNumber: "012345678901" }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: DRIVER_MESSAGES.ID_CARD_EXISTS,
+    });
+
+    mocks.updateById.mockRejectedValueOnce({
+      code: 11000,
+      keyPattern: { licenseNumber: 1 },
+    });
+
+    await expect(
+      driverService.updateById(driverId, { licenseNumber: "LIC-999" }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: DRIVER_MESSAGES.LICENSE_EXISTS,
+    });
+  });
 });
 
-describe("driverService.deleteById and renewLicense", () => {
-  it("blocks deleting a driver with active trips", async () => {
-    mocks.countActiveTripsByDriverId.mockResolvedValue(1);
-
-    await expect(driverService.deleteById(driverId)).rejects.toMatchObject({
-      statusCode: 400,
-      message: DRIVER_MESSAGES.CANNOT_DEACTIVATE_ACTIVE_TRIPS,
-    });
-    expect(mocks.deleteById).not.toHaveBeenCalled();
-  });
-
+describe("driverService.renewLicense", () => {
   it("renews the license using a Date value", async () => {
     const renewedDriver = {
       ...existingDriver,

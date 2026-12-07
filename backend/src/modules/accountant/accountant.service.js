@@ -138,9 +138,6 @@ const updateStatus = async (accountantId, status, session = null) => {
   return updatedAccountant;
 };
 
-const deleteById = (accountantId) =>
-  updateStatus(accountantId, USER_STATUSES.INACTIVE);
-
 export default {
   create,
   getAll,
@@ -149,5 +146,4 @@ export default {
   getByCode,
   getMyProfile,
   updateStatus,
-  deleteById,
 };

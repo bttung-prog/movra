@@ -19,9 +19,6 @@ const updateSchema = Joi.object({
   warehouseId: Joi.string().pattern(objectIdPattern).messages({
     "string.pattern.base": "Warehouse ID must be a valid MongoDB ObjectId",
   }),
-  status: Joi.string().valid("active", "inactive", "suspended").messages({
-    "any.only": "Status must be either 'active', 'inactive', or 'suspended'",
-  }),
 }).min(1);
 
 const transferWarehouseSchema = Joi.object({
@@ -30,16 +27,6 @@ const transferWarehouseSchema = Joi.object({
     "string.empty": "Warehouse ID cannot be empty",
     "string.pattern.base": "Warehouse ID must be a valid MongoDB ObjectId",
   }),
-});
-
-const updateStatusSchema = Joi.object({
-  status: Joi.string()
-    .valid("active", "inactive", "suspended")
-    .required()
-    .messages({
-      "any.required": "Status is required",
-      "any.only": "Status must be either 'active', 'inactive', or 'suspended'",
-    }),
 });
 
 const paramSchema = Joi.object({
@@ -105,7 +92,6 @@ export default {
   createSchema,
   updateSchema,
   transferWarehouseSchema,
-  updateStatusSchema,
   paramSchema,
   paramUserIdSchema,
   paramCodeSchema,

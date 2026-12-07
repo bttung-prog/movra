@@ -140,10 +140,7 @@ const getPasswordHash = (userId) => {
 };
 
 const updatePasswordHash = (userId, passwordHash) => {
-  return userRepository.updateById(userId, {
-    $set: { password: passwordHash },
-    $inc: { tokenVersion: 1 },
-  });
+  return userRepository.updateById(userId, { password: passwordHash });
 };
 
 const updateLastLoginAt = (userId) => {
@@ -201,15 +198,6 @@ const getAll = async ({ filter = {}, page = 1, limit = 10 } = {}) => {
       totalPages: Math.ceil(totalUsers / limitNumber),
     },
   };
-};
-
-const search = async (keyword) => {
-  if (!keyword || !keyword.trim()) {
-    return [];
-  }
-
-  const cleanKeyword = escapeRegex(keyword.trim());
-  return userRepository.search(cleanKeyword);
 };
 
 const searchPaginated = async (
@@ -296,6 +284,20 @@ const updateRole = async (userId, role, roleData = {}) => {
   const { driverData, staffData, dispatcherData } = roleData;
 
   if (
+    cleanRole === ROLES.DRIVER &&
+    existingUser.status !== USER_STATUSES.ACTIVE
+  ) {
+    throw new ApiError(400, USER_MESSAGES.DRIVER_USER_NOT_ACTIVE);
+  }
+
+  if (
+    cleanRole === ROLES.WAREHOUSE_STAFF &&
+    existingUser.status !== USER_STATUSES.ACTIVE
+  ) {
+    throw new ApiError(400, USER_MESSAGES.STAFF_USER_NOT_ACTIVE);
+  }
+
+  if (
     cleanRole === ROLES.DISPATCHER &&
     existingUser.status !== USER_STATUSES.ACTIVE
   ) {
@@ -320,6 +322,27 @@ const updateRole = async (userId, role, roleData = {}) => {
   session.startTransaction();
 
   try {
+    if (existingUser.role === ROLES.DRIVER && cleanRole !== ROLES.DRIVER) {
+      const driver = await driverService.getByUserId(userId, session);
+      await driverService.updateStatus(
+        driver._id,
+        USER_STATUSES.INACTIVE,
+        session,
+      );
+    }
+
+    if (
+      existingUser.role === ROLES.WAREHOUSE_STAFF &&
+      cleanRole !== ROLES.WAREHOUSE_STAFF
+    ) {
+      const staff = await staffService.getByUserId(userId, session);
+      await staffService.updateStatus(
+        staff._id,
+        USER_STATUSES.INACTIVE,
+        session,
+      );
+    }
+
     if (
       existingUser.role === ROLES.DISPATCHER &&
       cleanRole !== ROLES.DISPATCHER
@@ -398,9 +421,7 @@ const updateRole = async (userId, role, roleData = {}) => {
           driver._id,
           {
             ...driverData,
-            ...(existingUser.status === USER_STATUSES.ACTIVE
-              ? { status: USER_STATUSES.ACTIVE }
-              : {}),
+            status: USER_STATUSES.ACTIVE,
           },
           session,
         );
@@ -508,6 +529,10 @@ const updateStatus = async (userId, status, externalSession = null) => {
   const user = await getById(userId, externalSession);
 
   const cleanStatus = typeof status === "string" ? status.trim() : status;
+  const profileStatus =
+    cleanStatus === USER_STATUSES.ACTIVE
+      ? USER_STATUSES.ACTIVE
+      : USER_STATUSES.INACTIVE;
   const ownsSession = !externalSession;
   const session = externalSession || (await mongoose.startSession());
   if (ownsSession) {
@@ -520,27 +545,35 @@ const updateStatus = async (userId, status, externalSession = null) => {
       { status: cleanStatus },
       session,
     );
-    if (
-      cleanStatus !== USER_STATUSES.ACTIVE &&
-      user.role === ROLES.DISPATCHER
-    ) {
+
+    if (user.role === ROLES.DRIVER) {
+      const driver = await driverService.getByUserId(userId, session);
+      await driverService.updateStatus(driver._id, profileStatus, session);
+    }
+
+    if (user.role === ROLES.WAREHOUSE_STAFF) {
+      const staff = await staffService.getByUserId(userId, session);
+      await staffService.updateStatus(staff._id, profileStatus, session);
+    }
+
+    if (user.role === ROLES.DISPATCHER) {
       const dispatcher = await dispatcherService.getByUserId(userId, session);
       await dispatcherService.updateStatus(
         dispatcher._id,
-        USER_STATUSES.INACTIVE,
+        profileStatus,
         session,
       );
     }
+
     if (user.role === ROLES.ACCOUNTANT) {
       const accountant = await accountantService.getByUserId(userId, session);
       await accountantService.updateStatus(
         accountant._id,
-        cleanStatus === USER_STATUSES.ACTIVE
-          ? USER_STATUSES.ACTIVE
-          : USER_STATUSES.INACTIVE,
+        profileStatus,
         session,
       );
     }
+
     if (user.role === ROLES.FLEET_MANAGER) {
       const fleetManager = await fleetManagerService.getByUserId(
         userId,
@@ -548,12 +581,11 @@ const updateStatus = async (userId, status, externalSession = null) => {
       );
       await fleetManagerService.updateStatus(
         fleetManager._id,
-        cleanStatus === USER_STATUSES.ACTIVE
-          ? USER_STATUSES.ACTIVE
-          : USER_STATUSES.INACTIVE,
+        profileStatus,
         session,
       );
     }
+
     if (ownsSession) {
       await session.commitTransaction();
     }
@@ -582,7 +614,6 @@ export default {
   updateLastLoginAt,
   updateMe,
   getAll,
-  search,
   searchPaginated,
   updateById,
   updateRole,

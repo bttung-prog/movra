@@ -76,36 +76,6 @@ const getByCode = async (req, res, next) => {
   }
 };
 
-const updateById = async (req, res, next) => {
-  try {
-    const staff = await staffService.updateById(req.params.staffId, req.body);
-
-    return ApiResponse.success(res, staff, STAFF_MESSAGES.UPDATE_SUCCESS);
-  } catch (error) {
-    next(error);
-  }
-};
-
-const deleteById = async (req, res, next) => {
-  try {
-    const staff = await staffService.deleteById(req.params.staffId);
-
-    return ApiResponse.success(res, staff, STAFF_MESSAGES.DELETE_SUCCESS);
-  } catch (error) {
-    next(error);
-  }
-};
-
-const restoreById = async (req, res, next) => {
-  try {
-    const staff = await staffService.restoreById(req.params.staffId);
-
-    return ApiResponse.success(res, staff, STAFF_MESSAGES.RESTORE_SUCCESS);
-  } catch (error) {
-    next(error);
-  }
-};
-
 const transferWarehouse = async (req, res, next) => {
   try {
     const staff = await staffService.transferWarehouse(
@@ -144,8 +114,5 @@ export default {
   getByUserId,
   getByCode,
   getMyProfile,
-  updateById,
-  deleteById,
-  restoreById,
   transferWarehouse,
 };

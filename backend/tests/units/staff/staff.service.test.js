@@ -11,8 +11,6 @@ const mocks = vi.hoisted(() => ({
   findStaffById: vi.fn(),
   countActiveByWarehouseId: vi.fn(),
   updateStaffById: vi.fn(),
-  deleteStaffById: vi.fn(),
-  restoreStaffById: vi.fn(),
   transferWarehouse: vi.fn(),
   generateCode: vi.fn(),
 }));
@@ -35,8 +33,6 @@ vi.mock("../../../src/modules/staff/staff.repository.js", () => ({
     findById: mocks.findStaffById,
     countActiveByWarehouseId: mocks.countActiveByWarehouseId,
     updateById: mocks.updateStaffById,
-    deleteById: mocks.deleteStaffById,
-    restoreById: mocks.restoreStaffById,
     transferWarehouse: mocks.transferWarehouse,
   },
 }));
@@ -45,7 +41,12 @@ vi.mock("../../../src/utils/generateCode.js", () => ({
   generateCode: mocks.generateCode,
 }));
 
-import { STAFF_MESSAGES } from "../../../src/constants/messages.js";
+import {
+  STAFF_MESSAGES,
+  USER_MESSAGES,
+} from "../../../src/constants/messages.js";
+import { ROLES } from "../../../src/constants/roles.js";
+import { USER_STATUSES } from "../../../src/constants/userStatuses.js";
 import staffService from "../../../src/modules/staff/staff.service.js";
 
 const userId = "507f1f77bcf86cd799439011";
@@ -54,7 +55,11 @@ const staffId = "507f1f77bcf86cd799439013";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.getUserById.mockResolvedValue({ _id: userId });
+  mocks.getUserById.mockResolvedValue({
+    _id: userId,
+    role: ROLES.WAREHOUSE_STAFF,
+    status: USER_STATUSES.ACTIVE,
+  });
   mocks.getWarehouseById.mockResolvedValue({
     _id: warehouseId,
     warehouseName: "Warehouse A",
@@ -92,14 +97,6 @@ beforeEach(() => {
     warehouseId,
     status: "inactive",
   });
-  mocks.deleteStaffById.mockResolvedValue({
-    _id: staffId,
-    status: "inactive",
-  });
-  mocks.restoreStaffById.mockResolvedValue({
-    _id: staffId,
-    status: "active",
-  });
   mocks.transferWarehouse.mockResolvedValue({
     _id: staffId,
     warehouseId: "507f1f77bcf86cd799439014",
@@ -131,6 +128,35 @@ describe("staffService.create", () => {
       { userId, warehouseId, staffCode: "ST-0001" },
       null,
     );
+  });
+
+  it("rejects users without warehouse_staff role or inactive status", async () => {
+    mocks.getUserById.mockResolvedValueOnce({
+      _id: userId,
+      role: ROLES.CUSTOMER,
+      status: USER_STATUSES.ACTIVE,
+    });
+
+    await expect(
+      staffService.create({ userId, warehouseId }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: USER_MESSAGES.STAFF_ROLE_INVALID,
+    });
+
+    mocks.getUserById.mockResolvedValueOnce({
+      _id: userId,
+      role: ROLES.WAREHOUSE_STAFF,
+      status: USER_STATUSES.INACTIVE,
+    });
+
+    await expect(
+      staffService.create({ userId, warehouseId }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: USER_MESSAGES.STAFF_USER_NOT_ACTIVE,
+    });
+    expect(mocks.createStaff).not.toHaveBeenCalled();
   });
 
   it("rejects duplicate warehouse staff record for the same user", async () => {
@@ -208,11 +234,9 @@ describe("staffService.getById and lookups", () => {
   });
 });
 
-describe("staffService.updateById and delete/restore/transfer", () => {
-  it("updates staff and validates warehouse when provided", async () => {
-    const result = await staffService.updateById(staffId, {
-      status: "inactive",
-    });
+describe("staffService.updateById, updateStatus, and transferWarehouse", () => {
+  it("updates staff status and validates warehouse when reactivating", async () => {
+    const result = await staffService.updateStatus(staffId, "inactive");
 
     expect(result).toMatchObject({
       _id: staffId,
@@ -223,18 +247,30 @@ describe("staffService.updateById and delete/restore/transfer", () => {
       { status: "inactive" },
       null,
     );
-  });
 
-  it("deletes and restores a staff profile", async () => {
-    await expect(staffService.deleteById(staffId)).resolves.toMatchObject({
+    mocks.updateStaffById.mockResolvedValueOnce({
       _id: staffId,
-      status: "inactive",
+      userId,
+      warehouseId,
+      status: "active",
     });
 
-    await expect(staffService.restoreById(staffId)).resolves.toMatchObject({
+    await expect(
+      staffService.updateStatus(staffId, "active", "session-1"),
+    ).resolves.toMatchObject({
       _id: staffId,
       status: "active",
     });
+    expect(mocks.getWarehouseById).toHaveBeenCalledWith(
+      warehouseId,
+      true,
+      true,
+    );
+    expect(mocks.updateStaffById).toHaveBeenLastCalledWith(
+      staffId,
+      { status: "active" },
+      "session-1",
+    );
   });
 
   it("transfers warehouse assignment to a valid warehouse", async () => {

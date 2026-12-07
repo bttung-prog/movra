@@ -16,34 +16,20 @@ const createUser = async (req, res, next) => {
 
 const getAllUsers = async (req, res, next) => {
   try {
-    const {
-      keyword,
-      page: reqPage,
-      limit: reqLimit,
-      ...filterQuery
-    } = req.query;
+    const { keyword, page, limit, ...filter } = req.query;
 
     if (keyword) {
-      const users = await adminService.searchUsers(keyword);
+      const result = await adminService.searchUsers(keyword, {
+        filter,
+        page,
+        limit,
+      });
       return ApiResponse.success(
         res,
-        {
-          data: users,
-          pagination: {
-            page: 1,
-            limit: users.length,
-            totalUsers: users.length,
-            totalPages: 1,
-          },
-        },
+        result,
         ADMIN_MESSAGES.SEARCH_USERS_SUCCESS,
       );
     }
-
-    const page = parseInt(reqPage) || 1;
-    const limit = parseInt(reqLimit) || 10;
-
-    const filter = { ...filterQuery };
 
     const result = await adminService.getAllUsers({ filter, page, limit });
 

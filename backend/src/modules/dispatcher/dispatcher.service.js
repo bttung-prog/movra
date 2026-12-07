@@ -113,8 +113,8 @@ const getAll = async ({
   };
 };
 
-const getById = async (dispatcherId) => {
-  const dispatcher = await dispatcherRepository.findById(dispatcherId);
+const getById = async (dispatcherId, session = null) => {
+  const dispatcher = await dispatcherRepository.findById(dispatcherId, session);
 
   if (!dispatcher) {
     throw new ApiError(404, DISPATCHER_MESSAGES.NOT_FOUND);
@@ -148,7 +148,7 @@ const getMyProfile = async (userId) => {
 };
 
 const updateById = async (dispatcherId, updateData, session = null) => {
-  const dispatcher = await getById(dispatcherId);
+  const dispatcher = await getById(dispatcherId, session);
 
   if (updateData.status === "active") {
     const userId = dispatcher.userId?._id || dispatcher.userId;
@@ -176,14 +176,6 @@ const updateById = async (dispatcherId, updateData, session = null) => {
   );
 
   return updatedDispatcher;
-};
-
-const deleteById = async (dispatcherId) => {
-  return updateById(dispatcherId, { status: "inactive" });
-};
-
-const restoreById = async (dispatcherId) => {
-  return updateStatus(dispatcherId, "active");
 };
 
 const transferWarehouse = async (dispatcherId, warehouseId) => {
@@ -299,8 +291,6 @@ export default {
   getByCode,
   getMyProfile,
   updateById,
-  deleteById,
-  restoreById,
   transferWarehouse,
   updateStatus,
   countActiveByWarehouseId,

@@ -1,4 +1,6 @@
-import { STAFF_MESSAGES } from "../../constants/messages.js";
+import { STAFF_MESSAGES, USER_MESSAGES } from "../../constants/messages.js";
+import { ROLES } from "../../constants/roles.js";
+import { USER_STATUSES } from "../../constants/userStatuses.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import { generateCode } from "../../utils/generateCode.js";
@@ -10,7 +12,13 @@ import warehouseService from "../warehouse/warehouse.service.js";
 import staffRepository from "./staff.repository.js";
 
 const create = async ({ userId, warehouseId }, session = null) => {
-  await userService.getById(userId, session);
+  const user = await userService.getById(userId, session);
+  if (user.role !== ROLES.WAREHOUSE_STAFF) {
+    throw new ApiError(400, USER_MESSAGES.STAFF_ROLE_INVALID);
+  }
+  if (user.status !== USER_STATUSES.ACTIVE) {
+    throw new ApiError(400, USER_MESSAGES.STAFF_USER_NOT_ACTIVE);
+  }
   await warehouseService.getById(warehouseId, true, true);
 
   const existByUserId = await staffRepository.findByUserId(userId, session);
@@ -107,10 +115,23 @@ const getByCode = async (staffCode) => {
 };
 
 const updateById = async (staffId, updateData, session = null) => {
-  await getById(staffId, session);
+  const staff = await getById(staffId, session);
 
-  if (updateData.warehouseId) {
-    await warehouseService.getById(updateData.warehouseId, true, true);
+  if (updateData.status === "active") {
+    const userId = staff.userId?._id || staff.userId;
+    const user = await userService.getById(userId, session);
+    if (
+      user.role !== ROLES.WAREHOUSE_STAFF ||
+      user.status !== USER_STATUSES.ACTIVE
+    ) {
+      throw new ApiError(400, USER_MESSAGES.STAFF_USER_NOT_ACTIVE);
+    }
+  }
+
+  if (updateData.warehouseId || updateData.status === "active") {
+    const warehouseId =
+      updateData.warehouseId || staff.warehouseId?._id || staff.warehouseId;
+    await warehouseService.getById(warehouseId, true, true);
   }
 
   const updatedStaff = await staffRepository.updateById(
@@ -126,28 +147,8 @@ const updateById = async (staffId, updateData, session = null) => {
   return updatedStaff;
 };
 
-const deleteById = async (staffId) => {
-  await getById(staffId);
-
-  const deletedStaff = await staffRepository.deleteById(staffId);
-
-  if (!deletedStaff) {
-    throw new ApiError(404, STAFF_MESSAGES.NOT_FOUND);
-  }
-
-  return deletedStaff;
-};
-
-const restoreById = async (staffId) => {
-  await getById(staffId);
-
-  const restoredStaff = await staffRepository.restoreById(staffId);
-
-  if (!restoredStaff) {
-    throw new ApiError(404, STAFF_MESSAGES.NOT_FOUND);
-  }
-
-  return restoredStaff;
+const updateStatus = async (staffId, status, session = null) => {
+  return updateById(staffId, { status }, session);
 };
 
 const transferWarehouse = async (staffId, warehouseId) => {
@@ -179,7 +180,6 @@ export default {
   getByCode,
   getMyProfile,
   updateById,
-  deleteById,
-  restoreById,
+  updateStatus,
   transferWarehouse,
 };

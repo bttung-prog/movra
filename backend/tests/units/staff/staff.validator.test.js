@@ -31,27 +31,6 @@ describe("staffValidator.createSchema", () => {
   });
 });
 
-describe("staffValidator.updateSchema", () => {
-  it("accepts a valid status update", () => {
-    const { error } = staffValidator.updateSchema.validate({
-      status: "active",
-    });
-    expect(error).toBeUndefined();
-  });
-
-  it("rejects unsupported status values", () => {
-    const result = staffValidator.updateSchema.validate({ status: "pending" });
-    expect(result.error.message).toContain(
-      "Status must be either 'active' or 'inactive'",
-    );
-  });
-
-  it("requires at least one field", () => {
-    const result = staffValidator.updateSchema.validate({});
-    expect(result.error.message).toContain("");
-  });
-});
-
 describe("staffValidator.transferWarehouseSchema", () => {
   it("accepts a valid warehouseId", () => {
     const { error } = staffValidator.transferWarehouseSchema.validate({

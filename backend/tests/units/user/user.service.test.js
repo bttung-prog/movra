@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   findPassword: vi.fn(),
   findAll: vi.fn(),
   countAll: vi.fn(),
-  search: vi.fn(),
   searchPaginated: vi.fn(),
   countSearch: vi.fn(),
   updateById: vi.fn(),
@@ -25,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   getDispatcherByUserId: vi.fn(),
   getAccountantByUserId: vi.fn(),
   getFleetManagerByUserId: vi.fn(),
+  updateDriverStatus: vi.fn(),
+  updateStaffStatus: vi.fn(),
   updateDispatcherStatus: vi.fn(),
   updateAccountantStatus: vi.fn(),
   updateFleetManagerStatus: vi.fn(),
@@ -46,7 +47,6 @@ vi.mock("../../../src/modules/user/user.repository.js", () => ({
     findPassword: mocks.findPassword,
     findAll: mocks.findAll,
     countAll: mocks.countAll,
-    search: mocks.search,
     searchPaginated: mocks.searchPaginated,
     countSearch: mocks.countSearch,
     updateById: mocks.updateById,
@@ -64,6 +64,7 @@ vi.mock("../../../src/modules/driver/driver.service.js", () => ({
   default: {
     create: mocks.driverCreate,
     getByUserId: mocks.getDriverByUserId,
+    updateStatus: mocks.updateDriverStatus,
   },
 }));
 
@@ -71,6 +72,7 @@ vi.mock("../../../src/modules/staff/staff.service.js", () => ({
   default: {
     create: mocks.staffCreate,
     getByUserId: mocks.getStaffByUserId,
+    updateStatus: mocks.updateStaffStatus,
   },
 }));
 
@@ -133,7 +135,6 @@ beforeEach(() => {
   mocks.findPassword.mockResolvedValue({ password: "stored-hash" });
   mocks.findAll.mockResolvedValue([user]);
   mocks.countAll.mockResolvedValue(21);
-  mocks.search.mockResolvedValue([user]);
   mocks.searchPaginated.mockResolvedValue([user]);
   mocks.countSearch.mockResolvedValue(21);
   mocks.updateById.mockResolvedValue(user);
@@ -253,12 +254,11 @@ describe("userService authentication data access", () => {
     expect(mocks.findPassword).toHaveBeenCalledWith(userId);
   });
 
-  it("updates password hash and increments token version", async () => {
+  it("updates password hash", async () => {
     await userService.updatePasswordHash(userId, "new-hash");
 
     expect(mocks.updateById).toHaveBeenCalledWith(userId, {
-      $set: { password: "new-hash" },
-      $inc: { tokenVersion: 1 },
+      password: "new-hash",
     });
   });
 
@@ -391,7 +391,7 @@ describe("userService.updateById and updateRole preconditions", () => {
     expect(mocks.updateById).not.toHaveBeenCalled();
   });
 
-  it("requires an active user before assigning the dispatcher role", async () => {
+  it("requires an active user before assigning any employee role", async () => {
     mocks.findById.mockResolvedValueOnce({
       ...user,
       status: USER_STATUSES.INACTIVE,
@@ -405,6 +405,74 @@ describe("userService.updateById and updateRole preconditions", () => {
       statusCode: 400,
       message: USER_MESSAGES.DISPATCHER_USER_NOT_ACTIVE,
     });
+
+    mocks.findById.mockResolvedValueOnce({
+      ...user,
+      status: USER_STATUSES.LOCKED,
+    });
+
+    await expect(
+      userService.updateRole(userId, ROLES.DRIVER, {
+        driverData: { licenseNumber: "DL-1" },
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: USER_MESSAGES.DRIVER_USER_NOT_ACTIVE,
+    });
+
+    mocks.findById.mockResolvedValueOnce({
+      ...user,
+      status: USER_STATUSES.INACTIVE,
+    });
+
+    await expect(
+      userService.updateRole(userId, ROLES.WAREHOUSE_STAFF, {
+        staffData: { warehouseId: "warehouse-1" },
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: USER_MESSAGES.STAFF_USER_NOT_ACTIVE,
+    });
+  });
+
+  it("deactivates old driver and warehouse staff profiles when changing away from those roles", async () => {
+    mocks.findById.mockResolvedValueOnce({
+      ...user,
+      role: ROLES.DRIVER,
+    });
+    mocks.getDriverByUserId.mockResolvedValueOnce({ _id: "driver-1" });
+    mocks.getCustomerByUserId.mockResolvedValueOnce({ _id: "customer-1" });
+    mocks.updateById.mockResolvedValueOnce({
+      ...user,
+      role: ROLES.CUSTOMER,
+    });
+
+    await userService.updateRole(userId, ROLES.CUSTOMER);
+
+    expect(mocks.updateDriverStatus).toHaveBeenCalledWith(
+      "driver-1",
+      USER_STATUSES.INACTIVE,
+      transaction,
+    );
+
+    mocks.findById.mockResolvedValueOnce({
+      ...user,
+      role: ROLES.WAREHOUSE_STAFF,
+    });
+    mocks.getStaffByUserId.mockResolvedValueOnce({ _id: "staff-1" });
+    mocks.getCustomerByUserId.mockResolvedValueOnce({ _id: "customer-1" });
+    mocks.updateById.mockResolvedValueOnce({
+      ...user,
+      role: ROLES.CUSTOMER,
+    });
+
+    await userService.updateRole(userId, ROLES.CUSTOMER);
+
+    expect(mocks.updateStaffStatus).toHaveBeenCalledWith(
+      "staff-1",
+      USER_STATUSES.INACTIVE,
+      transaction,
+    );
   });
 
   it("creates a fleet manager profile when creating a user with fleet_manager role", async () => {
@@ -446,5 +514,67 @@ describe("userService.updateById and updateRole preconditions", () => {
       transaction,
     );
     expect(transaction.commitTransaction).toHaveBeenCalled();
+  });
+
+  it("synchronizes driver profile status in both directions (locked -> inactive, active -> active)", async () => {
+    mocks.findById.mockResolvedValueOnce({
+      ...user,
+      role: ROLES.DRIVER,
+    });
+    mocks.getDriverByUserId.mockResolvedValueOnce({ _id: "driver-1" });
+
+    await userService.updateStatus(userId, USER_STATUSES.LOCKED);
+
+    expect(mocks.updateDriverStatus).toHaveBeenCalledWith(
+      "driver-1",
+      USER_STATUSES.INACTIVE,
+      transaction,
+    );
+
+    mocks.findById.mockResolvedValueOnce({
+      ...user,
+      role: ROLES.DRIVER,
+      status: USER_STATUSES.LOCKED,
+    });
+    mocks.getDriverByUserId.mockResolvedValueOnce({ _id: "driver-1" });
+
+    await userService.updateStatus(userId, USER_STATUSES.ACTIVE);
+
+    expect(mocks.updateDriverStatus).toHaveBeenLastCalledWith(
+      "driver-1",
+      USER_STATUSES.ACTIVE,
+      transaction,
+    );
+  });
+
+  it("synchronizes warehouse staff and dispatcher profile status when deactivating and reactivating", async () => {
+    mocks.findById.mockResolvedValueOnce({
+      ...user,
+      role: ROLES.WAREHOUSE_STAFF,
+    });
+    mocks.getStaffByUserId.mockResolvedValueOnce({ _id: "staff-1" });
+
+    await userService.updateStatus(userId, USER_STATUSES.INACTIVE);
+
+    expect(mocks.updateStaffStatus).toHaveBeenCalledWith(
+      "staff-1",
+      USER_STATUSES.INACTIVE,
+      transaction,
+    );
+
+    mocks.findById.mockResolvedValueOnce({
+      ...user,
+      role: ROLES.DISPATCHER,
+      status: USER_STATUSES.INACTIVE,
+    });
+    mocks.getDispatcherByUserId.mockResolvedValueOnce({ _id: "dispatcher-1" });
+
+    await userService.updateStatus(userId, USER_STATUSES.ACTIVE);
+
+    expect(mocks.updateDispatcherStatus).toHaveBeenCalledWith(
+      "dispatcher-1",
+      USER_STATUSES.ACTIVE,
+      transaction,
+    );
   });
 });
