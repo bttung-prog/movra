@@ -1,4 +1,4 @@
-import { WALLET_TRANSACTION_DIRECTIONS } from "./walletTransactionTypes";
+import { WALLET_TRANSACTION_DIRECTIONS } from "./walletTransactionTypes.js";
 
 export const WALLET_NOTIFICATION_EVENTS = {
   WALLET_TOPUP_PENDING: "WALLET_TOPUP_PENDING",

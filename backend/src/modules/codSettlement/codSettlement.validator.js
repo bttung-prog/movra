@@ -2,6 +2,7 @@ import Joi from "joi";
 import { SETTLEMENT_STATUSES } from "../../constants/settlementStatuses.js";
 import { PAYOUT_METHODS } from "../../constants/payoutMethods.js";
 import { COD_SETTLEMENT_MESSAGES } from "../../constants/messages.js";
+import { toEndOfDay } from "../../utils/dateUtils.js";
 
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)
@@ -20,26 +21,26 @@ const generateSettlementSchema = Joi.object({
   bankDetails: Joi.when("payoutMethod", {
     is: PAYOUT_METHODS.BANK_TRANSFER,
     then: Joi.object({
-      bankName: Joi.string().trim().required(),
-      accountNumber: Joi.string().trim().required(),
-      accountHolder: Joi.string().trim().required(),
+      bankName: Joi.string().trim().max(100).required(),
+      accountNumber: Joi.string().trim().max(50).required(),
+      accountHolder: Joi.string().trim().max(100).required(),
     }).required(),
-    otherwise: Joi.object({
-      bankName: Joi.string().trim().required(),
-      accountNumber: Joi.string().trim().required(),
-      accountHolder: Joi.string().trim().required(),
-    }).optional(),
+    otherwise: Joi.any().strip(),
   }),
-  notes: Joi.string().trim().allow("").optional(),
+  notes: Joi.string().trim().max(500).allow("").optional(),
 });
 
 const completeSettlementSchema = Joi.object({
-  notes: Joi.string().trim().allow("").optional(),
-  bankTransferReference: Joi.string().trim().max(100).optional(),
+  notes: Joi.string().trim().max(500).allow("").optional(),
+  bankTransferReference: Joi.string()
+    .trim()
+    .max(100)
+    .allow("", null)
+    .optional(),
 });
 
 const cancelSettlementSchema = Joi.object({
-  reason: Joi.string().trim().required().messages({
+  reason: Joi.string().trim().max(500).required().messages({
     "any.required": COD_SETTLEMENT_MESSAGES.CANCEL_REASON_REQUIRED,
     "string.empty": COD_SETTLEMENT_MESSAGES.CANCEL_REASON_EMPTY,
   }),
@@ -57,7 +58,20 @@ const querySettlementSchema = Joi.object({
     .optional(),
   startDate: Joi.date().iso().raw().optional(),
   endDate: Joi.date().iso().raw().optional(),
-});
+})
+  .custom((value, helpers) => {
+    if (value.startDate && value.endDate) {
+      const start = new Date(value.startDate);
+      const end = toEndOfDay(value.endDate);
+      if (end && end.getTime() < start.getTime()) {
+        return helpers.error("date.range");
+      }
+    }
+    return value;
+  })
+  .messages({
+    "date.range": "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu",
+  });
 
 const paramIdSchema = Joi.object({
   id: objectId.required(),

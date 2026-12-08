@@ -209,6 +209,11 @@ describe("idempotency middleware", () => {
 
     await middleware(req, res, next);
 
+    expect(mocks.generateHash).toHaveBeenCalledWith({
+      method: "POST",
+      endpoint: "/api/orders",
+      body: { amount: 50000 },
+    });
     expect(mocks.createProcessingRecord).toHaveBeenCalledWith({
       userId: "user-1",
       key: "valid-key-123",

@@ -1,3 +1,4 @@
+import { SETTLEMENT_STATUSES } from "../../constants/settlementStatuses.js";
 import CodSettlement from "./codSettlement.js";
 
 const SETTLEMENT_POPULATE = [
@@ -17,8 +18,9 @@ const SETTLEMENT_POPULATE = [
   },
 ];
 
-const create = (data, session = null) => {
-  return CodSettlement.create([data], { session }).then((docs) => docs[0]);
+const create = async (data, session = null) => {
+  const [doc] = await CodSettlement.create([data], { session });
+  return doc.populate(SETTLEMENT_POPULATE);
 };
 
 const findAll = ({
@@ -56,7 +58,13 @@ const findByCode = (settlementCode) => {
 const findByOrderId = (orderId) => {
   return CodSettlement.findOne({
     orderId,
-    status: { $in: ["draft", "confirmed", "completed"] },
+    status: {
+      $in: [
+        SETTLEMENT_STATUSES.DRAFT,
+        SETTLEMENT_STATUSES.CONFIRMED,
+        SETTLEMENT_STATUSES.COMPLETED,
+      ],
+    },
   }).lean();
 };
 

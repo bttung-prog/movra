@@ -1326,6 +1326,74 @@ describe("orderService invoice billing helpers", () => {
     expect(mocks.updateById).not.toHaveBeenCalled();
   });
 
+  it("rejects reducing shippingFeePaidAmount on a COD-settled order during invoice refund", async () => {
+    mocks.findByIds.mockResolvedValue([
+      {
+        _id: "order-1",
+        shippingFee: 30000,
+        shippingFeePaid: true,
+        shippingFeePaidAmount: 30000,
+        codSettled: true,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      },
+      {
+        _id: "order-2",
+        shippingFee: 20000,
+        shippingFeePaid: true,
+        shippingFeePaidAmount: 20000,
+        codSettled: false,
+        createdAt: new Date("2026-01-02T00:00:00.000Z"),
+      },
+    ]);
+
+    await expect(
+      orderService.applyInvoicePayment({
+        orderIds: ["order-1", "order-2"],
+        paidAmount: 0,
+        session: transaction,
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: ORDER_MESSAGES.CANNOT_MODIFY_SETTLED_FINANCIALS,
+    });
+
+    expect(mocks.bulkWrite).not.toHaveBeenCalled();
+  });
+
+  it("allows partial refund when a COD-settled order remains fully paid and guards reduced orders", async () => {
+    mocks.findByIds.mockResolvedValue([
+      {
+        _id: "order-1",
+        shippingFee: 30000,
+        shippingFeePaid: true,
+        shippingFeePaidAmount: 30000,
+        codSettled: true,
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      },
+      {
+        _id: "order-2",
+        shippingFee: 20000,
+        shippingFeePaid: true,
+        shippingFeePaidAmount: 20000,
+        codSettled: false,
+        createdAt: new Date("2026-01-02T00:00:00.000Z"),
+      },
+    ]);
+
+    await orderService.applyInvoicePayment({
+      orderIds: ["order-1", "order-2"],
+      paidAmount: 30000,
+      session: transaction,
+    });
+
+    const [bulkOps] = mocks.bulkWrite.mock.calls[0];
+    expect(bulkOps[0].updateOne.filter).toEqual({ _id: "order-1" });
+    expect(bulkOps[1].updateOne.filter).toEqual({
+      _id: "order-2",
+      codSettled: { $ne: true },
+    });
+  });
+
   it("returns billable orders for a billing period", async () => {
     const fromDate = new Date("2026-01-01T00:00:00.000Z");
     const toDate = new Date("2026-01-31T00:00:00.000Z");

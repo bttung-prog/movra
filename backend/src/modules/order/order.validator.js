@@ -97,8 +97,9 @@ const createOrderSchema = Joi.object({
     "number.positive": "Quantity must be greater than 0",
   }),
 
-  codAmount: Joi.number().min(0).default(0).messages({
+  codAmount: Joi.number().integer().min(0).default(0).messages({
     "number.min": "COD amount cannot be negative",
+    "number.integer": "COD amount must be an integer",
   }),
 
   routeId: objectId.optional(),
@@ -225,7 +226,7 @@ const markAsDeliveredSchema = Joi.object({
   address: Joi.string().trim().allow("").optional(),
   notes: Joi.string().trim().allow("").optional(),
   recipientReceivedName: Joi.string().trim().allow("").optional(),
-  codCollectedAmount: Joi.number().min(0).optional(),
+  codCollectedAmount: Joi.number().integer().min(0).optional(),
 });
 
 const cancelOrderSchema = Joi.object({

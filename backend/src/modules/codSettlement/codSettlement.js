@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 import { SETTLEMENT_STATUSES } from "../../constants/settlementStatuses.js";
 import { PAYOUT_METHODS } from "../../constants/payoutMethods.js";
+import { integerMoney } from "../../utils/integerMoneySchema.js";
 
 const codSettlementSchema = new mongoose.Schema(
   {
@@ -24,18 +25,21 @@ const codSettlementSchema = new mongoose.Schema(
       required: true,
     },
 
-    codAmount: {
-      type: Number,
-      required: true,
-      min: 0,
-      default: 0,
+    warehouseId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Warehouse",
+      default: null,
     },
 
-    netPayoutAmount: {
-      type: Number,
+    codAmount: integerMoney({
       required: true,
       default: 0,
-    },
+    }),
+
+    netPayoutAmount: integerMoney({
+      required: true,
+      default: 0,
+    }),
 
     payoutMethod: {
       type: String,
@@ -84,13 +88,20 @@ const codSettlementSchema = new mongoose.Schema(
 );
 
 codSettlementSchema.index({ customerId: 1, createdAt: -1 });
+codSettlementSchema.index({ warehouseId: 1, createdAt: -1 });
 codSettlementSchema.index({ status: 1, createdAt: -1 });
 codSettlementSchema.index(
   { orderId: 1 },
   {
     unique: true,
     partialFilterExpression: {
-      status: { $in: ["draft", "confirmed", "completed"] },
+      status: {
+        $in: [
+          SETTLEMENT_STATUSES.DRAFT,
+          SETTLEMENT_STATUSES.CONFIRMED,
+          SETTLEMENT_STATUSES.COMPLETED,
+        ],
+      },
     },
   },
 );

@@ -1254,16 +1254,35 @@ const applyInvoicePayment = async ({
   });
 
   let remainingPaidAmount = Math.max(0, Number(paidAmount) || 0);
+  let hasSettledGuard = false;
 
   const bulkOps = sortedOrders.map((order) => {
     const shippingFee = Number(order.shippingFee || 0);
+    const previousPaidAmount = Number(
+      order.shippingFeePaidAmount ?? (order.shippingFeePaid ? shippingFee : 0),
+    );
+    const wasFullyPaid =
+      Boolean(order.shippingFeePaid) || previousPaidAmount >= shippingFee;
     const allocation = Math.min(shippingFee, remainingPaidAmount);
     remainingPaidAmount -= allocation;
     const isFullyPaid = allocation >= shippingFee;
+    const isReducingPayment =
+      allocation < previousPaidAmount || (wasFullyPaid && !isFullyPaid);
+
+    if (order.codSettled && isReducingPayment) {
+      throw new ApiError(409, ORDER_MESSAGES.CANNOT_MODIFY_SETTLED_FINANCIALS);
+    }
+
+    if (isReducingPayment) {
+      hasSettledGuard = true;
+    }
 
     return {
       updateOne: {
-        filter: { _id: order._id },
+        filter: {
+          _id: order._id,
+          ...(isReducingPayment ? { codSettled: { $ne: true } } : {}),
+        },
         update: {
           $set: {
             shippingFeePaidAmount: allocation,
@@ -1282,7 +1301,12 @@ const applyInvoicePayment = async ({
   if (bulkOps.length > 0) {
     const result = await orderRepository.bulkWrite(bulkOps, session);
     if (result.matchedCount !== bulkOps.length) {
-      throw new ApiError(409, ORDER_MESSAGES.ORDER_ASSIGNMENT_CHANGED);
+      throw new ApiError(
+        409,
+        hasSettledGuard
+          ? ORDER_MESSAGES.CANNOT_MODIFY_SETTLED_FINANCIALS
+          : ORDER_MESSAGES.ORDER_ASSIGNMENT_CHANGED,
+      );
     }
   }
 

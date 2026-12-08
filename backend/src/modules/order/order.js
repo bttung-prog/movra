@@ -6,6 +6,7 @@ import { SERVICE_TYPES } from "../../constants/serviceTypes.js";
 import { SHIPPING_MODES } from "../../constants/shippingModes.js";
 import { PAYMENT_TERMS } from "../../constants/paymentTerms.js";
 import { PAYMENT_METHODS } from "../../constants/paymentMethods.js";
+import { integerMoney } from "../../utils/integerMoneySchema.js";
 
 const orderSchema = new mongoose.Schema(
   {
@@ -126,27 +127,22 @@ const orderSchema = new mongoose.Schema(
       min: 1,
     },
 
-    codAmount: {
-      type: Number,
+    codAmount: integerMoney({
       default: 0,
-    },
+    }),
 
     codCollected: {
       type: Boolean,
       default: false,
     },
 
-    codCollectedAmount: {
-      type: Number,
+    codCollectedAmount: integerMoney({
       default: 0,
-      min: 0,
-    },
+    }),
 
-    codRemittedAmount: {
-      type: Number,
+    codRemittedAmount: integerMoney({
       default: 0,
-      min: 0,
-    },
+    }),
 
     codSettled: {
       type: Boolean,

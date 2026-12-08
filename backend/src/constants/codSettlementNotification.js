@@ -1,4 +1,4 @@
-import { PAYOUT_METHODS } from "./payoutMethods";
+import { PAYOUT_METHODS } from "./payoutMethods.js";
 
 export const COD_SETTLEMENT_NOTIFICATION_EVENTS = {
   CONFIRMED: "COD_SETTLEMENT_CONFIRMED",

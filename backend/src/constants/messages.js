@@ -970,6 +970,7 @@ export const COD_SETTLEMENT_MESSAGES = {
   ID_REQUIRED: "ID là bắt buộc",
   CODE_REQUIRED: "Mã phiếu đối soát là bắt buộc",
   CODE_EMPTY: "Mã phiếu đối soát không được để trống",
+  CODE_GEN_FAILED: "Không thể tạo mã phiếu đối soát duy nhất. Vui lòng thử lại",
   ORDER_ID_REQUIRED: "ID đơn hàng là bắt buộc",
   CANCEL_REASON_REQUIRED: "Lý do hủy là bắt buộc",
   CANCEL_REASON_EMPTY: "Lý do hủy không được để trống",
