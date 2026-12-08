@@ -1,4 +1,5 @@
 import { COMMON_MESSAGES } from "../constants/messages.js";
+import { USER_STATUSES } from "../constants/userStatuses.js";
 import { WAREHOUSE_STATUSES } from "../constants/warehouseStatuses.js";
 import { ROLES } from "../constants/roles.js";
 
@@ -22,7 +23,7 @@ const authorizeMiddleware = (...allowedRoles) => {
       const userId = req.user.userId;
 
       const user = await User.findById(userId).select("role status").lean();
-      if (!user || user.status !== "active") {
+      if (!user || user.status !== USER_STATUSES.ACTIVE) {
         throw new ApiError(403, COMMON_MESSAGES.FORBIDDEN);
       }
 
@@ -35,7 +36,7 @@ const authorizeMiddleware = (...allowedRoles) => {
 
       if (userRole === ROLES.DRIVER) {
         const driver = await Driver.findOne({ userId }).select("status").lean();
-        if (!driver || driver.status !== "active") {
+        if (!driver || driver.status !== USER_STATUSES.ACTIVE) {
           throw new ApiError(403, COMMON_MESSAGES.FORBIDDEN);
         }
       }
@@ -45,7 +46,11 @@ const authorizeMiddleware = (...allowedRoles) => {
           .select("_id warehouseId status")
           .lean();
 
-        if (!staff || staff.status !== "active" || !staff.warehouseId) {
+        if (
+          !staff ||
+          staff.status !== USER_STATUSES.ACTIVE ||
+          !staff.warehouseId
+        ) {
           throw new ApiError(403, COMMON_MESSAGES.FORBIDDEN);
         }
 
@@ -72,7 +77,7 @@ const authorizeMiddleware = (...allowedRoles) => {
 
         if (
           !dispatcher ||
-          dispatcher.status !== "active" ||
+          dispatcher.status !== USER_STATUSES.ACTIVE ||
           !dispatcher.warehouseId
         ) {
           throw new ApiError(403, COMMON_MESSAGES.FORBIDDEN);
@@ -99,7 +104,7 @@ const authorizeMiddleware = (...allowedRoles) => {
           .select("_id status")
           .lean();
 
-        if (!accountant || accountant.status !== "active") {
+        if (!accountant || accountant.status !== USER_STATUSES.ACTIVE) {
           throw new ApiError(403, COMMON_MESSAGES.FORBIDDEN);
         }
 
@@ -111,7 +116,7 @@ const authorizeMiddleware = (...allowedRoles) => {
           .select("_id status")
           .lean();
 
-        if (!fleetManager || fleetManager.status !== "active") {
+        if (!fleetManager || fleetManager.status !== USER_STATUSES.ACTIVE) {
           throw new ApiError(403, COMMON_MESSAGES.FORBIDDEN);
         }
 
