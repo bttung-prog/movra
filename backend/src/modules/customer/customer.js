@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 import { PAYMENT_TERMS } from "../../constants/paymentTerms.js";
+import { integerMoney } from "../../utils/integerMoneySchema.js";
 
 const customerSchema = new mongoose.Schema(
   {
@@ -57,10 +58,9 @@ const customerSchema = new mongoose.Schema(
       max: 100,
     },
 
-    walletBalance: {
-      type: Number,
+    walletBalance: integerMoney({
       default: 0,
-    },
+    }),
 
     totalSpent: {
       type: Number,

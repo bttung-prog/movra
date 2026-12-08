@@ -37,7 +37,12 @@ const idempotency = ({
         throw new ApiError(401, COMMON_MESSAGES.UNAUTHORIZED);
       }
 
-      const requestHash = idempotencyService.generateHash(req.body);
+      const endpoint = req.originalUrl || req.baseUrl || req.path;
+      const requestHash = idempotencyService.generateHash({
+        method: req.method,
+        endpoint,
+        body: req.body ?? {},
+      });
       const existingRecord = await idempotencyService.findRecord(userId, key);
 
       if (existingRecord) {
@@ -62,7 +67,7 @@ const idempotency = ({
         await idempotencyService.createProcessingRecord({
           userId,
           key,
-          endpoint: req.originalUrl || req.baseUrl || req.path,
+          endpoint,
           method: req.method,
           requestHash,
         });

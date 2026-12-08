@@ -1,12 +1,18 @@
 import mongoose from "mongoose";
 
 import { ROLES } from "../../constants/roles.js";
+import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
 import {
   WALLET_TRANSACTION_TYPES,
   WALLET_TRANSACTION_DIRECTIONS,
 } from "../../constants/walletTransactionTypes.js";
 import { WALLET_TRANSACTION_STATUSES } from "../../constants/walletTransactionStatuses.js";
-import { COD_SETTLEMENT_MESSAGES } from "../../constants/messages.js";
+import {
+  COD_SETTLEMENT_MESSAGES,
+  CUSTOMER_MESSAGES,
+  WALLET_TRANSACTION_MESSAGES,
+  WAREHOUSE_MESSAGES,
+} from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import { generateCode } from "../../utils/generateCode.js";
@@ -58,9 +64,18 @@ const generateSettlement = async (
   },
   actor,
 ) => {
+  if (
+    payoutMethod === PAYOUT_METHODS.BANK_TRANSFER &&
+    (!bankDetails?.bankName?.trim() ||
+      !bankDetails?.accountNumber?.trim() ||
+      !bankDetails?.accountHolder?.trim())
+  ) {
+    throw new ApiError(400, COD_SETTLEMENT_MESSAGES.BANK_DETAILS_INCOMPLETE);
+  }
+
   const order = await orderService.getById(orderId, true, actor);
 
-  if (order.status !== "delivered") {
+  if (order.status !== ORDER_STATUSES.DELIVERED) {
     throw new ApiError(400, COD_SETTLEMENT_MESSAGES.ORDER_NOT_DELIVERED);
   }
 
@@ -104,8 +119,9 @@ const generateSettlement = async (
   }
 
   const claimConditions = {
+    deletedAt: null,
     codSettled: { $ne: true },
-    status: "delivered",
+    status: ORDER_STATUSES.DELIVERED,
     codCollected: true,
     codCollectedAmount: { $gte: codAmount },
     codRemittedAmount: { $gte: codAmount },
@@ -125,12 +141,30 @@ const generateSettlement = async (
     codRemittedAmount,
   );
 
-  const settlementCode = generateCode("SET");
+  const warehouseId = order.warehouseId?._id || order.warehouseId || null;
+
+  let settlementCode;
+  let isUnique = false;
+  let attempts = 0;
+
+  while (!isUnique && attempts < 5) {
+    settlementCode = generateCode("SET");
+    const existing = await codSettlementRepository.findByCode(settlementCode);
+    if (!existing) {
+      isUnique = true;
+    }
+    attempts += 1;
+  }
+
+  if (!isUnique) {
+    throw new ApiError(500, COD_SETTLEMENT_MESSAGES.CODE_GEN_FAILED);
+  }
 
   const settlementData = {
     settlementCode,
     orderId: order._id,
     customerId,
+    warehouseId,
     codAmount,
     netPayoutAmount,
     payoutMethod,
@@ -163,7 +197,15 @@ const generateSettlement = async (
     await session.commitTransaction();
     return settlement;
   } catch (error) {
-    await session.abortTransaction();
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+    if (
+      (error?.code === 11000 && error?.keyPattern?.orderId) ||
+      error?.code === 112
+    ) {
+      throw new ApiError(409, COD_SETTLEMENT_MESSAGES.ORDER_CLAIM_CONFLICT);
+    }
     throw error;
   } finally {
     session.endSession();
@@ -295,8 +337,9 @@ const completeSettlement = async (
   const session = await mongoose.startSession();
   session.startTransaction();
 
+  let updatedSettlement;
   try {
-    const updatedSettlement = await codSettlementRepository.updateById(
+    updatedSettlement = await codSettlementRepository.updateById(
       settlementId,
       {
         status: SETTLEMENT_STATUSES.COMPLETED,
@@ -324,25 +367,23 @@ const completeSettlement = async (
       settlement.payoutMethod === PAYOUT_METHODS.WALLET &&
       settlement.netPayoutAmount > 0
     ) {
-      const customer = await customerService.getById(
-        settlement.customerId._id || settlement.customerId,
+      const customerId = settlement.customerId?._id || settlement.customerId;
+      const updatedCustomer = await customerService.adjustWalletBalance(
+        customerId,
+        settlement.netPayoutAmount,
         session,
       );
 
-      const balanceBefore = customer.walletBalance || 0;
-      const balanceAfter = balanceBefore + settlement.netPayoutAmount;
+      if (!updatedCustomer) {
+        throw new ApiError(404, CUSTOMER_MESSAGES.NOT_FOUND);
+      }
 
-      await customerService.updateById(
-        customer._id,
-        {
-          $inc: { walletBalance: settlement.netPayoutAmount },
-        },
-        session,
-      );
+      const balanceAfter = Number(updatedCustomer.walletBalance || 0);
+      const balanceBefore = balanceAfter - settlement.netPayoutAmount;
 
       await walletTransactionService.recordTransaction(
         {
-          customerId: customer._id,
+          customerId: updatedCustomer._id,
           type: WALLET_TRANSACTION_TYPES.COD_PAYOUT,
           direction: WALLET_TRANSACTION_DIRECTIONS.CREDIT,
           amount: settlement.netPayoutAmount,
@@ -360,19 +401,24 @@ const completeSettlement = async (
     }
 
     await session.commitTransaction();
-
-    await codSettlementNotificationService.notifySettlementCompleted({
-      settlement: updatedSettlement,
-      notes,
-    });
-
-    return updatedSettlement;
   } catch (error) {
-    await session.abortTransaction();
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+    if (error?.code === 112) {
+      throw new ApiError(409, WALLET_TRANSACTION_MESSAGES.BALANCE_CHANGED);
+    }
     throw error;
   } finally {
     session.endSession();
   }
+
+  await codSettlementNotificationService.notifySettlementCompleted({
+    settlement: updatedSettlement,
+    notes,
+  });
+
+  return updatedSettlement;
 };
 
 /**
@@ -419,8 +465,9 @@ const cancelSettlement = async (settlementId, reason, actor) => {
   const session = await mongoose.startSession();
   session.startTransaction();
 
+  let updatedSettlement;
   try {
-    const updatedSettlement = await codSettlementRepository.updateById(
+    updatedSettlement = await codSettlementRepository.updateById(
       settlementId,
       {
         status: SETTLEMENT_STATUSES.CANCELLED,
@@ -441,21 +488,25 @@ const cancelSettlement = async (settlementId, reason, actor) => {
       throw new ApiError(409, COD_SETTLEMENT_MESSAGES.STATUS_CHANGED);
     }
 
-    await orderService.releaseCodSettlement([settlementOrderId], session);
+    if (settlementOrderId) {
+      await orderService.releaseCodSettlement([settlementOrderId], session);
+    }
     await session.commitTransaction();
-
-    await codSettlementNotificationService.notifySettlementCancelled({
-      settlement: updatedSettlement,
-      notes: reason || "",
-    });
-
-    return updatedSettlement;
   } catch (error) {
-    await session.abortTransaction();
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
     throw error;
   } finally {
     session.endSession();
   }
+
+  await codSettlementNotificationService.notifySettlementCancelled({
+    settlement: updatedSettlement,
+    notes: reason || "",
+  });
+
+  return updatedSettlement;
 };
 
 /**
@@ -473,7 +524,7 @@ const cancelSettlement = async (settlementId, reason, actor) => {
  * @description
  * Business Logic:
  * - Normalizes `page` and `limit` into positive integers and calculates `skip`.
- * - When `actor.role` is `DISPATCHER`, restricts results to orders belonging to `actor.warehouseId` by intersecting `filter` with matching `orderId`s.
+ * - When `actor.role` is `DISPATCHER`, restricts results to settlements belonging to `actor.warehouseId`.
  * - Executes data retrieval and total count queries in parallel.
  *
  * Side Effects:
@@ -492,8 +543,10 @@ const getAll = async ({
 
   let queryFilter = filter;
   if (actor?.role === ROLES.DISPATCHER) {
-    const orderIds = await orderService.getIdsByWarehouseId(actor.warehouseId);
-    queryFilter = { $and: [filter, { orderId: { $in: orderIds } }] };
+    if (!actor.warehouseId) {
+      throw new ApiError(403, WAREHOUSE_MESSAGES.DISPATCHER_NOT_ASSIGNED);
+    }
+    queryFilter = { $and: [filter, { warehouseId: actor.warehouseId }] };
   }
 
   const [settlements, total] = await Promise.all([
@@ -515,6 +568,35 @@ const getAll = async ({
       totalPages: Math.ceil(total / limitNumber),
     },
   };
+};
+
+const getMySettlements = async ({
+  userId,
+  customerId,
+  filter = {},
+  page = 1,
+  limit = 10,
+  sort = { createdAt: -1 },
+} = {}) => {
+  let effectiveCustomerId = customerId;
+  if (!effectiveCustomerId && userId) {
+    const customer = await customerService.getByUserId(userId);
+    effectiveCustomerId = customer?._id;
+  }
+
+  if (!effectiveCustomerId) {
+    throw new ApiError(403, COD_SETTLEMENT_MESSAGES.ACCESS_DENIED);
+  }
+
+  return getAll({
+    filter: {
+      ...filter,
+      customerId: effectiveCustomerId,
+    },
+    page,
+    limit,
+    sort,
+  });
 };
 
 /**
@@ -540,14 +622,31 @@ const getAll = async ({
 const checkSettlementAccess = async (settlement, actor) => {
   if (actor?.role === ROLES.CUSTOMER) {
     const sCustomerId = (
-      settlement.customerId._id || settlement.customerId
-    ).toString();
-    if (!actor.customerId || sCustomerId !== actor.customerId.toString()) {
+      settlement.customerId?._id || settlement.customerId
+    )?.toString();
+    if (
+      !actor.customerId ||
+      !sCustomerId ||
+      sCustomerId !== actor.customerId.toString()
+    ) {
       throw new ApiError(403, COD_SETTLEMENT_MESSAGES.ACCESS_DENIED);
     }
   }
 
   if (actor?.role === ROLES.DISPATCHER) {
+    if (!actor.warehouseId) {
+      throw new ApiError(403, WAREHOUSE_MESSAGES.DISPATCHER_NOT_ASSIGNED);
+    }
+
+    const settlementWarehouseId =
+      settlement.warehouseId?._id || settlement.warehouseId;
+    if (settlementWarehouseId) {
+      if (settlementWarehouseId.toString() !== actor.warehouseId.toString()) {
+        throw new ApiError(403, COD_SETTLEMENT_MESSAGES.ACCESS_DENIED);
+      }
+      return;
+    }
+
     const orderId = settlement.orderId?._id || settlement.orderId;
     if (!orderId) {
       throw new ApiError(403, COD_SETTLEMENT_MESSAGES.ACCESS_DENIED);
@@ -584,6 +683,7 @@ export default {
   completeSettlement,
   cancelSettlement,
   getAll,
+  getMySettlements,
   getById,
   getByCode,
 };

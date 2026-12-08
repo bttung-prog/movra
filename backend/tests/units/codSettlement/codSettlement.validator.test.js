@@ -17,6 +17,27 @@ describe("codSettlementValidator.generateSettlementSchema", () => {
     expect(value.payoutMethod).toBe(PAYOUT_METHODS.WALLET);
   });
 
+  it("strips null or empty bankDetails for wallet payouts", () => {
+    const nullResult = codSettlementValidator.generateSettlementSchema.validate(
+      {
+        orderId,
+        payoutMethod: PAYOUT_METHODS.WALLET,
+        bankDetails: null,
+      },
+    );
+    expect(nullResult.error).toBeUndefined();
+    expect(nullResult.value.bankDetails).toBeUndefined();
+
+    const emptyObjectResult =
+      codSettlementValidator.generateSettlementSchema.validate({
+        orderId,
+        payoutMethod: PAYOUT_METHODS.WALLET,
+        bankDetails: { bankName: "", accountNumber: "", accountHolder: "" },
+      });
+    expect(emptyObjectResult.error).toBeUndefined();
+    expect(emptyObjectResult.value.bankDetails).toBeUndefined();
+  });
+
   it("requires bank details for bank transfer and trims their values", () => {
     const { error, value } =
       codSettlementValidator.generateSettlementSchema.validate({
@@ -75,6 +96,22 @@ describe("codSettlementValidator.completeSettlementSchema", () => {
     });
   });
 
+  it("allows empty string or null bankTransferReference", () => {
+    expect(
+      codSettlementValidator.completeSettlementSchema.validate({
+        notes: "",
+        bankTransferReference: "",
+      }).error,
+    ).toBeUndefined();
+
+    expect(
+      codSettlementValidator.completeSettlementSchema.validate({
+        notes: "",
+        bankTransferReference: null,
+      }).error,
+    ).toBeUndefined();
+  });
+
   it("rejects a bank transfer reference longer than 100 characters", () => {
     expect(
       codSettlementValidator.completeSettlementSchema.validate({
@@ -124,6 +161,15 @@ describe("codSettlementValidator.querySettlementSchema and paramIdSchema", () =>
     expect(value.startDate).toBe("2026-01-01");
   });
 
+  it("accepts a timestamp startDate with a date-only endDate on the same day", () => {
+    const { error } = codSettlementValidator.querySettlementSchema.validate({
+      startDate: "2026-01-01T10:00:00Z",
+      endDate: "2026-01-01",
+    });
+
+    expect(error).toBeUndefined();
+  });
+
   it.each([
     ["invalid customer ID", { customerId: "customer-1" }],
     ["invalid status", { status: "pending" }],
@@ -131,6 +177,10 @@ describe("codSettlementValidator.querySettlementSchema and paramIdSchema", () =>
     ["fractional page", { page: 1.5 }],
     ["excessive limit", { limit: 101 }],
     ["invalid date", { endDate: "not-a-date" }],
+    [
+      "endDate before startDate",
+      { startDate: "2026-01-10", endDate: "2026-01-01" },
+    ],
   ])("rejects %s", (_case, query) => {
     expect(
       codSettlementValidator.querySettlementSchema.validate(query).error,

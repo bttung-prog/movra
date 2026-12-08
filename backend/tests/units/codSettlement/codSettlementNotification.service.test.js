@@ -48,6 +48,7 @@ describe("codSettlementNotificationService", () => {
       expect.objectContaining({
         userId: "customer-user-1",
         type: "COD",
+        dedupeKey: "cod-settlement:settlement-1:COD_SETTLEMENT_CONFIRMED",
         data: expect.objectContaining({
           settlementId: "settlement-1",
           settlementCode: "SET-0001",
@@ -56,6 +57,7 @@ describe("codSettlementNotificationService", () => {
           payoutMethod: "wallet",
           status: "confirmed",
           event: "COD_SETTLEMENT_CONFIRMED",
+          eventKey: "cod-settlement:settlement-1:COD_SETTLEMENT_CONFIRMED",
         }),
       }),
     ]);

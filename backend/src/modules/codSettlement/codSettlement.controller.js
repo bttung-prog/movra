@@ -137,9 +137,7 @@ const getMySettlements = async (req, res, next) => {
     const limit = parseInt(req.query.limit, 10) || 10;
     const { status, payoutMethod, startDate, endDate } = req.query;
 
-    const filter = {
-      customerId: req.user.customerId,
-    };
+    const filter = {};
 
     if (status) filter.status = status;
     if (payoutMethod) filter.payoutMethod = payoutMethod;
@@ -149,7 +147,13 @@ const getMySettlements = async (req, res, next) => {
       if (endDate) filter.createdAt.$lte = toEndOfDay(endDate);
     }
 
-    const result = await codSettlementService.getAll({ filter, page, limit });
+    const result = await codSettlementService.getMySettlements({
+      userId: req.user.userId,
+      customerId: req.user.customerId,
+      filter,
+      page,
+      limit,
+    });
     return ApiResponse.success(
       res,
       result,

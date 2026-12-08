@@ -42,6 +42,7 @@ describe("orderValidator.createOrderSchema", () => {
     ["missing category ID", { goodCategory: undefined }],
     ["malformed category ID", { goodCategory: "category-1" }],
     ["negative COD amount", { codAmount: -1 }],
+    ["fractional COD amount", { codAmount: 1000.5 }],
     ["unsupported order type", { type: "overnight" }],
     ["unsupported shipping mode", { shippingMode: "air" }],
     ["client-supplied payment terms", { paymentTerms: "net_30" }],
@@ -205,10 +206,16 @@ describe("orderValidator.markAsDeliveredSchema", () => {
     ).toBeUndefined();
   });
 
-  it("rejects negative codCollectedAmount", () => {
+  it("rejects negative or fractional codCollectedAmount", () => {
     expect(
       orderValidator.markAsDeliveredSchema.validate({
         codCollectedAmount: -1000,
+      }).error,
+    ).toBeDefined();
+
+    expect(
+      orderValidator.markAsDeliveredSchema.validate({
+        codCollectedAmount: 1000.5,
       }).error,
     ).toBeDefined();
   });

@@ -35,11 +35,14 @@ const buildSettlementNotification = ({ settlement, event, notes = "" }) => {
   const settlementId = getSettlementId(settlement);
   if (!settlementId) return null;
 
+  const eventKey = `cod-settlement:${settlementId}:${event}`;
+
   return {
     userId,
     title: template.title,
     message: template.message({ settlement, notes }),
     type: "COD",
+    dedupeKey: eventKey,
     data: {
       settlementId,
       settlementCode: settlement.settlementCode || "",
@@ -51,7 +54,7 @@ const buildSettlementNotification = ({ settlement, event, notes = "" }) => {
       bankTransferReference: settlement.bankTransferReference || null,
       notes,
       event,
-      eventKey: `cod-settlement:${settlementId}:${event}`,
+      eventKey,
     },
   };
 };
@@ -72,7 +75,7 @@ const sendNotifications = async (notifications = []) => {
   }
 };
 
-const notifySettlementConfirmed = async ({ settlement, notes = "" }) => {
+const notifySettlementConfirmed = ({ settlement, notes = "" } = {}) => {
   return sendNotifications([
     buildSettlementNotification({
       settlement,
@@ -82,7 +85,7 @@ const notifySettlementConfirmed = async ({ settlement, notes = "" }) => {
   ]);
 };
 
-const notifySettlementCompleted = async ({ settlement, notes = "" }) => {
+const notifySettlementCompleted = ({ settlement, notes = "" } = {}) => {
   return sendNotifications([
     buildSettlementNotification({
       settlement,
@@ -92,7 +95,7 @@ const notifySettlementCompleted = async ({ settlement, notes = "" }) => {
   ]);
 };
 
-const notifySettlementCancelled = async ({ settlement, notes = "" }) => {
+const notifySettlementCancelled = ({ settlement, notes = "" } = {}) => {
   return sendNotifications([
     buildSettlementNotification({
       settlement,
