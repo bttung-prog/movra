@@ -214,24 +214,19 @@ const create = async (
     feeResult.discountRate ?? contractDiscountRate,
   );
 
-  if (paymentTerms !== PAYMENT_TERMS.IMMEDIATE) {
-    await customerCreditService.assertCreditAvailable({
-      customer,
-      paymentTerms,
-      additionalAmount: effectiveShippingFee,
-    });
-  }
-
   const calculatedTotal = effectiveShippingFee + Number(codAmount || 0);
 
-  const isInternalSession = !session;
-  const dbSession = session || (await mongoose.startSession());
-  if (isInternalSession) {
-    dbSession.startTransaction();
-  }
+  const createInTransaction = async (dbSession) => {
+    if (paymentTerms !== PAYMENT_TERMS.IMMEDIATE) {
+      await customerCreditService.assertCreditAvailable({
+        customer,
+        paymentTerms,
+        additionalAmount: effectiveShippingFee,
+        session: dbSession,
+      });
+    }
 
-  try {
-    const newOrder = await orderRepository.create(
+    const createdOrder = await orderRepository.create(
       {
         orderCode,
         customerId,
@@ -279,7 +274,7 @@ const create = async (
 
     await orderTrackingLogRepository.create(
       {
-        orderId: newOrder._id,
+        orderId: createdOrder._id,
         status: ORDER_STATUSES.CREATED,
         notes: "Order created successfully",
         changedBy: createdBy,
@@ -287,39 +282,42 @@ const create = async (
       dbSession,
     );
 
-    if (isInternalSession) {
-      await dbSession.commitTransaction();
-    }
+    return createdOrder;
+  };
 
+  let newOrder;
+  if (session) {
+    newOrder = await createInTransaction(session);
+  } else {
+    const dbSession = await mongoose.startSession();
     try {
-      await notificationService.create({
-        userId: customer.userId._id || customer.userId,
-        title: "Tạo đơn hàng thành công",
-        message: `Đơn hàng #${newOrder.orderCode} của bạn đã được tạo thành công trên hệ thống.`,
-        type: "ORDER_UPDATE",
-        data: {
-          orderId: newOrder._id,
-          orderCode: newOrder.orderCode,
-        },
-      });
-    } catch (error) {
-      logger.error("Failed to create order notification", {
-        orderId: newOrder._id,
-        error: error.message,
-      });
-    }
-
-    return newOrder;
-  } catch (error) {
-    if (isInternalSession) {
-      await dbSession.abortTransaction();
-    }
-    throw error;
-  } finally {
-    if (isInternalSession) {
+      newOrder = await dbSession.withTransaction(() =>
+        createInTransaction(dbSession),
+      );
+    } finally {
       dbSession.endSession();
     }
   }
+
+  try {
+    await notificationService.create({
+      userId: customer.userId._id || customer.userId,
+      title: "Tạo đơn hàng thành công",
+      message: `Đơn hàng #${newOrder.orderCode} của bạn đã được tạo thành công trên hệ thống.`,
+      type: "ORDER_UPDATE",
+      data: {
+        orderId: newOrder._id,
+        orderCode: newOrder.orderCode,
+      },
+    });
+  } catch (error) {
+    logger.error("Failed to create order notification", {
+      orderId: newOrder._id,
+      error: error.message,
+    });
+  }
+
+  return newOrder;
 };
 
 const getAll = async ({

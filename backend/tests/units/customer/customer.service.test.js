@@ -98,6 +98,18 @@ describe("customerService.create", () => {
     });
     expect(mocks.create).not.toHaveBeenCalled();
   });
+
+  it("maps concurrent duplicate userId error (11000) to 409", async () => {
+    mocks.create.mockRejectedValueOnce({
+      code: 11000,
+      keyPattern: { userId: 1 },
+    });
+
+    await expect(customerService.create(userId)).rejects.toMatchObject({
+      statusCode: 409,
+      message: CUSTOMER_MESSAGES.ALREADY_EXISTS,
+    });
+  });
 });
 
 describe("customerService.getAll", () => {
@@ -242,6 +254,30 @@ describe("customerService lookups and updates", () => {
       companyName: "Movra",
     });
   });
+
+  it("maps duplicate taxCode error (11000) to 409 on updateByUserId and updateById", async () => {
+    const duplicateTaxCodeError = {
+      code: 11000,
+      keyPattern: { taxCode: 1 },
+    };
+
+    mocks.findByUserId.mockResolvedValueOnce(customer);
+    mocks.updateById.mockRejectedValueOnce(duplicateTaxCodeError);
+    await expect(
+      customerService.updateByUserId(userId, { taxCode: "0312345678" }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: CUSTOMER_MESSAGES.TAX_CODE_EXISTS,
+    });
+
+    mocks.updateById.mockRejectedValueOnce(duplicateTaxCodeError);
+    await expect(
+      customerService.updateById(customerId, { taxCode: "0312345678" }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: CUSTOMER_MESSAGES.TAX_CODE_EXISTS,
+    });
+  });
 });
 
 describe("customerService wallet operations", () => {
@@ -256,7 +292,14 @@ describe("customerService wallet operations", () => {
       { walletBalance: { $gte: 200 } },
     );
 
-    for (const amount of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const amount of [
+      0,
+      -1,
+      10.5,
+      Number.MAX_SAFE_INTEGER + 1,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+    ]) {
       expect(() => customerService.debitWallet(customerId, amount)).toThrow(
         expect.objectContaining({
           statusCode: 400,
@@ -284,7 +327,15 @@ describe("customerService wallet operations", () => {
       { walletBalance: { $gte: 100 } },
     );
 
-    for (const amount of [0, Number.NaN, Number.NEGATIVE_INFINITY]) {
+    for (const amount of [
+      0,
+      10.5,
+      -10.5,
+      Number.MAX_SAFE_INTEGER + 1,
+      Number.MIN_SAFE_INTEGER - 1,
+      Number.NaN,
+      Number.NEGATIVE_INFINITY,
+    ]) {
       expect(() =>
         customerService.adjustWalletBalance(customerId, amount),
       ).toThrow(
@@ -390,6 +441,43 @@ describe("customerService credit audit", () => {
       ),
     ).rejects.toThrow("audit failed");
 
+    expect(session.abortTransaction).toHaveBeenCalled();
+    expect(session.endSession).toHaveBeenCalled();
+  });
+
+  it("maps duplicate taxCode error (11000) to 409 in updateByAdmin with and without credit changes", async () => {
+    const duplicateTaxCodeError = {
+      code: 11000,
+      keyPattern: { taxCode: 1 },
+    };
+
+    mocks.updateById.mockRejectedValueOnce(duplicateTaxCodeError);
+    await expect(
+      customerService.updateByAdmin(
+        customerId,
+        { taxCode: "0312345678" },
+        "admin-1",
+      ),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: CUSTOMER_MESSAGES.TAX_CODE_EXISTS,
+    });
+
+    const session = createSession();
+    mocks.startSession.mockResolvedValueOnce(session);
+    mocks.findById.mockResolvedValueOnce({ ...customer, creditLimit: 0 });
+    mocks.updateById.mockRejectedValueOnce(duplicateTaxCodeError);
+
+    await expect(
+      customerService.updateByAdmin(
+        customerId,
+        { taxCode: "0312345678", creditLimit: 50000000 },
+        "admin-1",
+      ),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: CUSTOMER_MESSAGES.TAX_CODE_EXISTS,
+    });
     expect(session.abortTransaction).toHaveBeenCalled();
     expect(session.endSession).toHaveBeenCalled();
   });

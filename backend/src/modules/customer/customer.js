@@ -70,6 +70,11 @@ const customerSchema = new mongoose.Schema(
     lastPurchaseDate: {
       type: Date,
     },
+
+    creditVersion: {
+      type: Number,
+      select: false,
+    },
   },
   {
     timestamps: true,

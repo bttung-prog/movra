@@ -421,6 +421,23 @@ describe("invoiceService.getActiveOrderIdsByCustomer", () => {
     );
     expect(result).toEqual(["order-1", "order-2", "order-3"]);
   });
+
+  it("forwards options such as includeDraft to the repository", async () => {
+    mocks.findActiveOrderLinksByCustomer.mockResolvedValue([
+      { orderIds: ["order-1"] },
+    ]);
+
+    const result = await invoiceService.getActiveOrderIdsByCustomer(
+      customerId,
+      { includeDraft: false },
+    );
+
+    expect(mocks.findActiveOrderLinksByCustomer).toHaveBeenCalledWith(
+      customerId,
+      { includeDraft: false },
+    );
+    expect(result).toEqual(["order-1"]);
+  });
 });
 
 describe("invoiceService.getAll", () => {

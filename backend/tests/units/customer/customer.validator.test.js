@@ -49,8 +49,6 @@ describe("customerValidator.adminUpdateSchema", () => {
       creditLimit: 50000000,
       defaultPaymentTerms: "net_30",
       contractDiscountRate: 7.5,
-      totalSpent: 2500,
-      lastPurchaseDate: "2026-01-01",
       creditNote: "Approved by CFO",
     });
 
@@ -70,7 +68,8 @@ describe("customerValidator.adminUpdateSchema", () => {
     for (const update of [
       { gender: "other" },
       { loyaltyPoints: 10 },
-      { totalSpent: -1 },
+      { totalSpent: 2500 },
+      { lastPurchaseDate: "2026-01-01" },
       { creditLimit: -1 },
       { creditLimit: 1.5 },
       { defaultPaymentTerms: "net_60" },
@@ -78,7 +77,6 @@ describe("customerValidator.adminUpdateSchema", () => {
       { taxCode: "123" },
       { contactPhone: "not-a-phone" },
       { creditNote: "N".repeat(501) },
-      { lastPurchaseDate: "not-a-date" },
     ]) {
       expect(
         customerValidator.adminUpdateSchema.validate(update).error,

@@ -681,9 +681,14 @@ const getByOrderId = async (orderId) => {
   return invoiceRepository.findByOrderId(orderId);
 };
 
-const getActiveOrderIdsByCustomer = async (customerId) => {
+const getActiveOrderIdsByCustomer = async (customerId, options) => {
   const invoices =
-    await invoiceRepository.findActiveOrderLinksByCustomer(customerId);
+    options !== undefined
+      ? await invoiceRepository.findActiveOrderLinksByCustomer(
+          customerId,
+          options,
+        )
+      : await invoiceRepository.findActiveOrderLinksByCustomer(customerId);
 
   const orderIds = [];
   const seen = new Set();
@@ -702,8 +707,10 @@ const getActiveOrderIdsByCustomer = async (customerId) => {
   return orderIds;
 };
 
-const sumOutstandingByCustomer = (customerId) => {
-  return invoiceRepository.sumOutstandingByCustomer(customerId);
+const sumOutstandingByCustomer = (customerId, session = null) => {
+  return session
+    ? invoiceRepository.sumOutstandingByCustomer(customerId, session)
+    : invoiceRepository.sumOutstandingByCustomer(customerId);
 };
 
 const updatePaymentProgress = async (

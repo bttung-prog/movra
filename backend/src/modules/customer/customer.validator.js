@@ -63,12 +63,6 @@ const adminUpdateSchema = Joi.object({
     "number.min": "Contract discount rate cannot be negative",
     "number.max": "Contract discount rate cannot exceed 100",
   }),
-  totalSpent: Joi.number().min(0).messages({
-    "number.min": "Total spent cannot be negative",
-  }),
-  lastPurchaseDate: Joi.date().iso().messages({
-    "date.format": "Invalid date format",
-  }),
   creditNote: Joi.string().trim().max(500).allow("").messages({
     "string.max": "Credit note must be at most 500 characters",
   }),
@@ -98,4 +92,3 @@ export default {
   updateMyProfileSchema,
   creditHistoryQuerySchema,
 };
-

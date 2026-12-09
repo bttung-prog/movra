@@ -44,14 +44,34 @@ const countAll = ({ filter = {} } = {}) => {
   return Invoice.countDocuments(filter);
 };
 
-const findActiveOrderLinksByCustomer = (customerId) => {
-  return Invoice.find({
+const findActiveOrderLinksByCustomer = (
+  customerId,
+  { includeDraft = true, session = null } = {},
+) => {
+  const statusFilter = includeDraft
+    ? { $ne: INVOICE_STATUSES.CANCELLED }
+    : {
+        $in: [
+          INVOICE_STATUSES.ISSUED,
+          INVOICE_STATUSES.PARTIALLY_PAID,
+          INVOICE_STATUSES.OVERDUE,
+          INVOICE_STATUSES.PAID,
+        ],
+      };
+
+  const query = Invoice.find({
     customerId,
-    status: { $ne: INVOICE_STATUSES.CANCELLED },
+    status: statusFilter,
     "orderIds.0": { $exists: true },
   })
     .select("orderIds")
     .lean();
+
+  if (session) {
+    query.session(session);
+  }
+
+  return query;
 };
 
 const findActiveByOrderIds = (orderIds = []) => {
@@ -63,8 +83,8 @@ const findActiveByOrderIds = (orderIds = []) => {
     .lean();
 };
 
-const sumOutstandingByCustomer = async (customerId) => {
-  const [result] = await Invoice.aggregate([
+const sumOutstandingByCustomer = async (customerId, session = null) => {
+  const query = Invoice.aggregate([
     {
       $match: {
         customerId: mongoose.Types.ObjectId.createFromHexString(
@@ -90,6 +110,12 @@ const sumOutstandingByCustomer = async (customerId) => {
       },
     },
   ]);
+
+  if (session) {
+    query.session(session);
+  }
+
+  const [result] = await query;
 
   return Number(result?.total || 0);
 };
