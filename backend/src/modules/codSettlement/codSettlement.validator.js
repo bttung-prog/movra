@@ -17,17 +17,39 @@ const generateSettlementSchema = Joi.object({
   }),
   payoutMethod: Joi.string()
     .valid(...Object.values(PAYOUT_METHODS))
-    .default(PAYOUT_METHODS.WALLET),
+    .default(PAYOUT_METHODS.WALLET)
+    .messages({
+      "any.only": `Phương thức chi trả phải là một trong các giá trị: ${Object.values(PAYOUT_METHODS).join(", ")}`,
+    }),
   bankDetails: Joi.when("payoutMethod", {
     is: PAYOUT_METHODS.BANK_TRANSFER,
     then: Joi.object({
-      bankName: Joi.string().trim().max(100).required(),
-      accountNumber: Joi.string().trim().max(50).required(),
-      accountHolder: Joi.string().trim().max(100).required(),
-    }).required(),
+      bankName: Joi.string().trim().max(100).required().messages({
+        "any.required": "Tên ngân hàng là bắt buộc",
+        "string.empty": "Tên ngân hàng không được để trống",
+        "string.max": "Tên ngân hàng không được vượt quá 100 ký tự",
+      }),
+      accountNumber: Joi.string().trim().max(50).required().messages({
+        "any.required": "Số tài khoản ngân hàng là bắt buộc",
+        "string.empty": "Số tài khoản ngân hàng không được để trống",
+        "string.max": "Số tài khoản ngân hàng không được vượt quá 50 ký tự",
+      }),
+      accountHolder: Joi.string().trim().max(100).required().messages({
+        "any.required": "Tên chủ tài khoản là bắt buộc",
+        "string.empty": "Tên chủ tài khoản không được để trống",
+        "string.max": "Tên chủ tài khoản không được vượt quá 100 ký tự",
+      }),
+    })
+      .required()
+      .messages({
+        "any.required":
+          "Thông tin tài khoản ngân hàng là bắt buộc khi chọn chuyển khoản",
+      }),
     otherwise: Joi.any().strip(),
   }),
-  notes: Joi.string().trim().max(500).allow("").optional(),
+  notes: Joi.string().trim().max(500).allow("").optional().messages({
+    "string.max": "Ghi chú không được vượt quá 500 ký tự",
+  }),
 });
 
 const completeSettlementSchema = Joi.object({

@@ -9,8 +9,8 @@ import {
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)
   .messages({
-    "string.pattern.base": "Invalid ID format",
-    "any.required": "ID is required",
+    "string.pattern.base": "Định dạng ID không hợp lệ",
+    "any.required": "ID là bắt buộc",
   });
 
 const paymentStatusEnum = Object.values(PAYMENT_STATUSES);
@@ -18,8 +18,9 @@ const paymentMethodEnum = Object.values(PAYMENT_METHODS);
 const payerTypeEnum = Object.values(PAYER_TYPES);
 const moneyAmount = () =>
   Joi.number().integer().min(0).max(Number.MAX_SAFE_INTEGER).messages({
-    "number.integer": "Amount must be an integer",
-    "number.max": "Amount exceeds allowed limit",
+    "number.integer": "Số tiền phải là số nguyên",
+    "number.min": "Số tiền không được âm",
+    "number.max": "Số tiền vượt quá giới hạn cho phép",
   });
 
 const createPaymentSchema = Joi.object({
@@ -29,14 +30,15 @@ const createPaymentSchema = Joi.object({
     .valid(...payerTypeEnum)
     .default(PAYER_TYPES.CUSTOMER),
   paymentAmount: moneyAmount().positive().required().messages({
-    "any.required": "Payment amount is required",
-    "number.positive": "Payment amount must be greater than 0",
+    "any.required": "Số tiền thanh toán là bắt buộc",
+    "number.positive": "Số tiền thanh toán phải lớn hơn 0",
   }),
   paymentMethod: Joi.string()
     .valid(...paymentMethodEnum)
     .required()
     .messages({
-      "any.required": "Payment method is required",
+      "any.required": "Phương thức thanh toán là bắt buộc",
+      "any.only": `Phương thức thanh toán phải là một trong các giá trị: ${paymentMethodEnum.join(", ")}`,
     }),
   transactionReference: Joi.string().trim().allow("").optional(),
   proofUrl: Joi.string().trim().uri().allow("").optional(),
@@ -44,20 +46,25 @@ const createPaymentSchema = Joi.object({
   isImmediateVerify: Joi.boolean().optional(),
 })
   .or("invoiceId", "orderId")
-  .with("orderId", "invoiceId");
+  .with("orderId", "invoiceId")
+  .messages({
+    "object.missing": "Phải cung cấp mã hóa đơn hoặc mã đơn hàng",
+    "object.with": "Mã đơn hàng phải đi kèm với mã hóa đơn",
+  });
 
 const driverRemitSchema = Joi.object({
   tripId: objectId.optional(),
   orderIds: Joi.array().items(objectId).min(1).required().messages({
-    "any.required": "Order IDs are required",
-    "array.min": "At least one order ID is required",
+    "any.required": "Danh sách mã đơn hàng là bắt buộc",
+    "array.min": "Phải có ít nhất một mã đơn hàng",
   }),
   paymentAmount: moneyAmount().positive().required().messages({
-    "any.required": "Remittance amount is required",
-    "number.positive": "Remittance amount must be greater than 0",
+    "any.required": "Số tiền nộp là bắt buộc",
+    "number.positive": "Số tiền nộp phải lớn hơn 0",
   }),
   paymentMethod: Joi.string().valid("cash", "bank").required().messages({
-    "any.required": "Payment method is required",
+    "any.required": "Phương thức thanh toán là bắt buộc",
+    "any.only": "Phương thức thanh toán phải là 'cash' hoặc 'bank'",
   }),
   transactionReference: Joi.string().trim().allow("").optional(),
   proofUrl: Joi.string().trim().uri().allow("").optional(),
@@ -66,16 +73,16 @@ const driverRemitSchema = Joi.object({
 
 const verifyPaymentSchema = Joi.object({
   status: Joi.string().valid("completed", "failed").required().messages({
-    "any.required": "Approval status is required",
-    "any.only": "Approval status must be either completed or failed",
+    "any.required": "Trạng thái duyệt là bắt buộc",
+    "any.only": "Trạng thái duyệt phải là 'completed' hoặc 'failed'",
   }),
   notes: Joi.string().trim().allow("").optional(),
 });
 
 const refundPaymentSchema = Joi.object({
   reason: Joi.string().trim().required().messages({
-    "any.required": "Refund reason is required",
-    "string.empty": "Refund reason cannot be empty",
+    "any.required": "Lý do hoàn tiền là bắt buộc",
+    "string.empty": "Lý do hoàn tiền không được để trống",
   }),
   refundAmount: moneyAmount().positive().optional(),
 });
@@ -112,8 +119,8 @@ const paramPaymentIdSchema = Joi.object({
 
 const paramPaymentCodeSchema = Joi.object({
   paymentCode: Joi.string().trim().required().messages({
-    "any.required": "Payment code is required",
-    "string.empty": "Payment code cannot be empty",
+    "any.required": "Mã thanh toán là bắt buộc",
+    "string.empty": "Mã thanh toán không được để trống",
   }),
 });
 

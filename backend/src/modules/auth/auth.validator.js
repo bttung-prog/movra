@@ -1,9 +1,9 @@
 import Joi from "joi";
 
 const emailField = Joi.string().trim().lowercase().email().required().messages({
-  "string.email": "Email must be a valid email",
-  "any.required": "Email is required",
-  "string.empty": "Email is required",
+  "string.email": "Email phải là địa chỉ email hợp lệ",
+  "any.required": "Email là bắt buộc",
+  "string.empty": "Email là bắt buộc",
 });
 
 const otpField = Joi.string()
@@ -11,19 +11,19 @@ const otpField = Joi.string()
   .pattern(/^\d{8}$/)
   .required()
   .messages({
-    "string.pattern.base": "OTP must be exactly 8 digits",
-    "any.required": "OTP is required",
-    "string.empty": "OTP is required",
+    "string.pattern.base": "Mã OTP phải gồm đúng 8 chữ số",
+    "any.required": "Mã OTP là bắt buộc",
+    "string.empty": "Mã OTP là bắt buộc",
   });
 
 const registerSchema = Joi.object({
   email: emailField,
 
   password: Joi.string().min(6).max(24).required().messages({
-    "string.min": "Password must be at least 6 characters",
-    "string.max": "Password must be at most 24 characters",
-    "any.required": "Password is required",
-    "string.empty": "Password is required",
+    "string.min": "Mật khẩu phải có ít nhất 6 ký tự",
+    "string.max": "Mật khẩu không được vượt quá 24 ký tự",
+    "any.required": "Mật khẩu là bắt buộc",
+    "string.empty": "Mật khẩu là bắt buộc",
   }),
 
   phone: Joi.string()
@@ -31,16 +31,16 @@ const registerSchema = Joi.object({
     .pattern(/^\d{10}$/)
     .required()
     .messages({
-      "string.pattern.base": "Phone number must be exactly 10 digits",
-      "any.required": "Phone is required",
-      "string.empty": "Phone is required",
+      "string.pattern.base": "Số điện thoại phải gồm đúng 10 chữ số",
+      "any.required": "Số điện thoại là bắt buộc",
+      "string.empty": "Số điện thoại là bắt buộc",
     }),
 
   fullName: Joi.string().trim().min(2).max(100).required().messages({
-    "string.min": "Full name must be at least 2 characters",
-    "string.max": "Full name must not exceed 100 characters",
-    "any.required": "Full name is required",
-    "string.empty": "Full name is required",
+    "string.min": "Họ và tên phải có ít nhất 2 ký tự",
+    "string.max": "Họ và tên không được vượt quá 100 ký tự",
+    "any.required": "Họ và tên là bắt buộc",
+    "string.empty": "Họ và tên là bắt buộc",
   }),
 });
 
@@ -48,10 +48,10 @@ const loginSchema = Joi.object({
   email: emailField,
 
   password: Joi.string().min(6).max(24).required().messages({
-    "string.min": "Password must be at least 6 characters",
-    "string.max": "Password must be at most 24 characters",
-    "any.required": "Password is required",
-    "string.empty": "Password is required",
+    "string.min": "Mật khẩu phải có ít nhất 6 ký tự",
+    "string.max": "Mật khẩu không được vượt quá 24 ký tự",
+    "any.required": "Mật khẩu là bắt buộc",
+    "string.empty": "Mật khẩu là bắt buộc",
   }),
 });
 
@@ -68,23 +68,23 @@ const resetPasswordSchema = Joi.object({
   email: emailField,
   otp: otpField,
   newPassword: Joi.string().min(6).max(24).required().messages({
-    "string.min": "Password must be at least 6 characters",
-    "string.max": "Password must be at most 24 characters",
-    "any.required": "New password is required",
-    "string.empty": "New password is required",
+    "string.min": "Mật khẩu phải có ít nhất 6 ký tự",
+    "string.max": "Mật khẩu không được vượt quá 24 ký tự",
+    "any.required": "Mật khẩu mới là bắt buộc",
+    "string.empty": "Mật khẩu mới là bắt buộc",
   }),
 });
 
 const changePasswordSchema = Joi.object({
   oldPassword: Joi.string().required().messages({
-    "any.required": "Old password is required",
-    "string.empty": "Old password is required",
+    "any.required": "Mật khẩu cũ là bắt buộc",
+    "string.empty": "Mật khẩu cũ là bắt buộc",
   }),
   newPassword: Joi.string().min(6).max(24).required().messages({
-    "string.min": "Password must be at least 6 characters",
-    "string.max": "Password must be at most 24 characters",
-    "any.required": "New password is required",
-    "string.empty": "New password is required",
+    "string.min": "Mật khẩu phải có ít nhất 6 ký tự",
+    "string.max": "Mật khẩu không được vượt quá 24 ký tự",
+    "any.required": "Mật khẩu mới là bắt buộc",
+    "string.empty": "Mật khẩu mới là bắt buộc",
   }),
 });
 

@@ -185,7 +185,7 @@ describe("Admin API integration", () => {
 
     expect(response.status).toBe(400);
     expect(response.body.success).toBe(false);
-    expect(response.body.errors).toContain("New password is required");
+    expect(response.body.errors).toContain("Mật khẩu mới là bắt buộc");
     expect(adminServiceMock.resetPassword).not.toHaveBeenCalled();
   });
 

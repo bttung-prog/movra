@@ -3,25 +3,51 @@ import Joi from "joi";
 const objectIdPattern = /^[0-9a-fA-F]{24}$/;
 
 const createAccountantSchema = Joi.object({
-  userId: Joi.string().pattern(objectIdPattern).required(),
+  userId: Joi.string().pattern(objectIdPattern).required().messages({
+    "string.pattern.base": "Mã người dùng không hợp lệ",
+    "any.required": "Mã người dùng là bắt buộc",
+    "string.empty": "Mã người dùng không được để trống",
+  }),
 });
 
 const paramAccountantIdSchema = Joi.object({
-  accountantId: Joi.string().pattern(objectIdPattern).required(),
+  accountantId: Joi.string().pattern(objectIdPattern).required().messages({
+    "string.pattern.base": "Mã kế toán không hợp lệ",
+    "any.required": "Mã kế toán là bắt buộc",
+    "string.empty": "Mã kế toán không được để trống",
+  }),
 });
 
 const paramUserIdSchema = Joi.object({
-  userId: Joi.string().pattern(objectIdPattern).required(),
+  userId: Joi.string().pattern(objectIdPattern).required().messages({
+    "string.pattern.base": "Mã người dùng không hợp lệ",
+    "any.required": "Mã người dùng là bắt buộc",
+    "string.empty": "Mã người dùng không được để trống",
+  }),
 });
 
 const paramCodeSchema = Joi.object({
-  accountantCode: Joi.string().required(),
+  accountantCode: Joi.string().required().messages({
+    "any.required": "Mã code kế toán là bắt buộc",
+    "string.empty": "Mã code kế toán không được để trống",
+  }),
 });
 
 const queryAccountantSchema = Joi.object({
-  page: Joi.number().integer().min(1).default(1),
-  limit: Joi.number().integer().min(1).max(100).default(10),
-  status: Joi.string().valid("active", "inactive"),
+  page: Joi.number().integer().min(1).default(1).messages({
+    "number.base": "Số trang phải là số",
+    "number.integer": "Số trang phải là số nguyên",
+    "number.min": "Số trang phải lớn hơn hoặc bằng 1",
+  }),
+  limit: Joi.number().integer().min(1).max(100).default(10).messages({
+    "number.base": "Giới hạn hiển thị phải là số",
+    "number.integer": "Giới hạn hiển thị phải là số nguyên",
+    "number.min": "Giới hạn hiển thị phải lớn hơn hoặc bằng 1",
+    "number.max": "Giới hạn hiển thị không được vượt quá 100",
+  }),
+  status: Joi.string().valid("active", "inactive").messages({
+    "any.only": "Trạng thái phải là một trong các giá trị: active, inactive",
+  }),
 });
 
 export default {

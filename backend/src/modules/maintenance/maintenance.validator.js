@@ -4,38 +4,52 @@ import {
   MAINTENANCE_STATUSES,
 } from "../../constants/maintenanceStatuses.js";
 
-const objectId = Joi.string().regex(/^[0-9a-fA-F]{24}$/);
+const objectId = Joi.string()
+  .regex(/^[0-9a-fA-F]{24}$/)
+  .messages({
+    "string.pattern.base": "Định dạng ID không hợp lệ",
+    "any.required": "ID là bắt buộc",
+  });
 
 const scheduleIdParamSchema = Joi.object({
   scheduleId: objectId.required().messages({
-    "any.required": "Schedule ID is required",
-    "string.pattern.base": "Schedule ID must be a valid MongoDB ObjectId",
+    "any.required": "Mã lịch bảo dưỡng là bắt buộc",
+    "string.pattern.base": "Mã lịch bảo dưỡng không hợp lệ",
   }),
 });
 
 const logIdParamSchema = Joi.object({
   logId: objectId.required().messages({
-    "any.required": "Log ID is required",
-    "string.pattern.base": "Log ID must be a valid MongoDB ObjectId",
+    "any.required": "Mã nhật ký bảo dưỡng là bắt buộc",
+    "string.pattern.base": "Mã nhật ký bảo dưỡng không hợp lệ",
   }),
 });
 
 const vehicleIdParamSchema = Joi.object({
   vehicleId: objectId.required().messages({
-    "any.required": "Vehicle ID is required",
-    "string.pattern.base": "Vehicle ID must be a valid MongoDB ObjectId",
+    "any.required": "Mã phương tiện là bắt buộc",
+    "string.pattern.base": "Mã phương tiện không hợp lệ",
   }),
 });
 
 const createScheduleSchema = Joi.object({
   vehicleId: objectId.required(),
-  taskName: Joi.string().trim().required(),
-  frequencyMonths: Joi.number().min(0).required(),
-  frequencyKm: Joi.number().min(0).required(),
+  taskName: Joi.string().trim().required().messages({
+    "any.required": "Tên hạng mục bảo dưỡng là bắt buộc",
+    "string.empty": "Tên hạng mục bảo dưỡng không được để trống",
+  }),
+  frequencyMonths: Joi.number().min(0).required().messages({
+    "any.required": "Chu kỳ bảo dưỡng theo tháng là bắt buộc",
+    "number.min": "Chu kỳ bảo dưỡng theo tháng không được âm",
+  }),
+  frequencyKm: Joi.number().min(0).required().messages({
+    "any.required": "Chu kỳ bảo dưỡng theo số km là bắt buộc",
+    "number.min": "Chu kỳ bảo dưỡng theo số km không được âm",
+  }),
 }).custom((value, helpers) => {
   if (value.frequencyMonths <= 0 && value.frequencyKm <= 0) {
     return helpers.message(
-      "At least one frequency (months or km) must be greater than 0",
+      "Phải có ít nhất một chu kỳ bảo dưỡng (theo tháng hoặc theo km) lớn hơn 0",
     );
   }
   return value;
@@ -46,7 +60,11 @@ const updateScheduleSchema = Joi.object({
   frequencyMonths: Joi.number().min(0),
   frequencyKm: Joi.number().min(0),
   isActive: Joi.boolean(),
-}).min(1);
+})
+  .min(1)
+  .messages({
+    "object.min": "Phải cung cấp ít nhất một trường để cập nhật",
+  });
 
 const createLogSchema = Joi.object({
   vehicleId: objectId.required(),

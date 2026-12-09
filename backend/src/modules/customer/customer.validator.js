@@ -5,8 +5,8 @@ import { PAYMENT_TERMS } from "../../constants/paymentTerms.js";
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)
   .messages({
-    "string.pattern.base": "Invalid ID format",
-    "any.required": "ID is required",
+    "string.pattern.base": "Định dạng ID không hợp lệ",
+    "any.required": "ID là bắt buộc",
   });
 
 const phonePattern = /^[0-9]{10,11}$/;
@@ -14,22 +14,22 @@ const taxCodePattern = /^[0-9]{10}(-[0-9]{3})?$/;
 
 const companyProfileFields = {
   companyName: Joi.string().trim().min(2).max(200).messages({
-    "string.min": "Company name must be at least 2 characters",
-    "string.max": "Company name must be at most 200 characters",
-    "string.empty": "Company name cannot be empty",
+    "string.min": "Tên công ty phải có ít nhất 2 ký tự",
+    "string.max": "Tên công ty không được vượt quá 200 ký tự",
+    "string.empty": "Tên công ty không được để trống",
   }),
   taxCode: Joi.string().trim().pattern(taxCodePattern).messages({
     "string.pattern.base":
-      "Tax code must have 10 digits, optionally followed by a 3-digit branch suffix (e.g. 0312345678-001)",
+      "Mã số thuế phải gồm 10 chữ số, có thể kèm hậu tố chi nhánh 3 chữ số (ví dụ: 0312345678-001)",
   }),
   companyAddress: Joi.string().trim().max(500).messages({
-    "string.max": "Company address must be at most 500 characters",
+    "string.max": "Địa chỉ công ty không được vượt quá 500 ký tự",
   }),
   contactPerson: Joi.string().trim().max(100).messages({
-    "string.max": "Contact person must be at most 100 characters",
+    "string.max": "Tên người liên hệ không được vượt quá 100 ký tự",
   }),
   contactPhone: Joi.string().trim().pattern(phonePattern).messages({
-    "string.pattern.base": "Contact phone must have 10 to 11 digits",
+    "string.pattern.base": "Số điện thoại liên hệ phải có từ 10 đến 11 chữ số",
   }),
 };
 
@@ -50,26 +50,26 @@ const adminUpdateSchema = Joi.object({
     .min(0)
     .max(Number.MAX_SAFE_INTEGER)
     .messages({
-      "number.integer": "Credit limit must be an integer",
-      "number.min": "Credit limit cannot be negative",
-      "number.max": "Credit limit exceeds allowed limit",
+      "number.integer": "Hạn mức công nợ phải là số nguyên",
+      "number.min": "Hạn mức công nợ không được âm",
+      "number.max": "Hạn mức công nợ vượt quá giới hạn cho phép",
     }),
   defaultPaymentTerms: Joi.string()
     .valid(...Object.values(PAYMENT_TERMS))
     .messages({
-      "any.only": `Default payment terms must be one of: ${Object.values(PAYMENT_TERMS).join(", ")}`,
+      "any.only": `Điều khoản thanh toán mặc định phải là một trong các giá trị: ${Object.values(PAYMENT_TERMS).join(", ")}`,
     }),
   contractDiscountRate: Joi.number().min(0).max(100).messages({
-    "number.min": "Contract discount rate cannot be negative",
-    "number.max": "Contract discount rate cannot exceed 100",
+    "number.min": "Tỷ lệ chiết khấu hợp đồng không được âm",
+    "number.max": "Tỷ lệ chiết khấu hợp đồng không được vượt quá 100",
   }),
   creditNote: Joi.string().trim().max(500).allow("").messages({
-    "string.max": "Credit note must be at most 500 characters",
+    "string.max": "Ghi chú công nợ không được vượt quá 500 ký tự",
   }),
 })
   .min(1)
   .messages({
-    "object.min": "At least one field must be provided for update",
+    "object.min": "Phải cung cấp ít nhất một trường để cập nhật",
   });
 
 const updateMyProfileSchema = Joi.object({
@@ -77,7 +77,7 @@ const updateMyProfileSchema = Joi.object({
 })
   .min(1)
   .messages({
-    "object.min": "At least one field must be provided for update",
+    "object.min": "Phải cung cấp ít nhất một trường để cập nhật",
   });
 
 const creditHistoryQuerySchema = Joi.object({

@@ -4,49 +4,49 @@ const objectIdPattern = /^[0-9a-fA-F]{24}$/;
 
 const forbiddenCoreField = (label) =>
   Joi.forbidden().messages({
-    "any.unknown": `${label} cannot be modified`,
+    "any.unknown": `Không được phép chỉnh sửa ${label}`,
   });
 
 const createReceiptSchema = Joi.object({
   orderId: Joi.string().pattern(objectIdPattern).required().messages({
-    "any.required": "Order ID is required",
-    "string.empty": "Order ID cannot be empty",
-    "string.pattern.base": "Order ID must be a valid MongoDB ObjectId",
+    "any.required": "Mã đơn hàng là bắt buộc",
+    "string.empty": "Mã đơn hàng không được để trống",
+    "string.pattern.base": "Mã đơn hàng không hợp lệ",
   }),
 
   goodsCategoryId: Joi.string().pattern(objectIdPattern).messages({
-    "string.empty": "Goods Category ID cannot be empty",
-    "string.pattern.base": "Goods Category ID must be a valid MongoDB ObjectId",
+    "string.empty": "Mã loại hàng hóa không được để trống",
+    "string.pattern.base": "Mã loại hàng hóa không hợp lệ",
   }),
 
   warehouseId: Joi.string().pattern(objectIdPattern).required().messages({
-    "any.required": "Warehouse ID is required",
-    "string.empty": "Warehouse ID cannot be empty",
-    "string.pattern.base": "Warehouse ID must be a valid MongoDB ObjectId",
+    "any.required": "Mã kho là bắt buộc",
+    "string.empty": "Mã kho không được để trống",
+    "string.pattern.base": "Mã kho không hợp lệ",
   }),
 
   receivedBy: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base": "Received By must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã người nhập kho không hợp lệ",
   }),
 
   quantity: Joi.number().integer().min(1).required().messages({
-    "any.required": "Quantity is required",
-    "number.base": "Quantity must be a number",
-    "number.integer": "Quantity must be an integer",
-    "number.min": "Quantity must be greater than or equal to 1",
+    "any.required": "Số lượng là bắt buộc",
+    "number.base": "Số lượng phải là số",
+    "number.integer": "Số lượng phải là số nguyên",
+    "number.min": "Số lượng phải lớn hơn hoặc bằng 1",
   }),
 
   condition: Joi.string().valid("good", "damaged").default("good").messages({
-    "any.only": "Condition must be either 'good' or 'damaged'",
+    "any.only": "Tình trạng hàng hóa phải là 'good' hoặc 'damaged'",
   }),
 
   location: Joi.string().trim().default("RECEIVING_AREA").messages({
-    "string.empty": "Location cannot be empty",
+    "string.empty": "Vị trí lưu kho không được để trống",
   }),
 
   receivedAt: Joi.date().iso().messages({
-    "date.base": "Received date must be a valid date",
-    "date.format": "Received date must follow ISO 8601 format",
+    "date.base": "Ngày nhập kho phải là ngày hợp lệ",
+    "date.format": "Ngày nhập kho phải đúng định dạng ISO 8601",
   }),
 
   note: Joi.string().max(500).allow("").default(""),
@@ -58,100 +58,103 @@ const cancelReceiptSchema = Joi.object({
 
 const updateReceiptSchema = Joi.object({
   status: Joi.string().valid("cancelled").messages({
-    "any.only": "Status update only allows 'cancelled'",
+    "any.only": "Chỉ cho phép cập nhật trạng thái thành 'cancelled'",
   }),
 
   condition: Joi.string().valid("good", "damaged").messages({
-    "any.only": "Condition must be either 'good' or 'damaged'",
+    "any.only": "Tình trạng hàng hóa phải là 'good' hoặc 'damaged'",
   }),
 
   note: Joi.string().max(500).allow(""),
 
-  warehouseId: forbiddenCoreField("Warehouse ID"),
-  orderId: forbiddenCoreField("Order ID"),
-  goodsCategoryId: forbiddenCoreField("Goods Category ID"),
-  quantity: forbiddenCoreField("Quantity"),
+  warehouseId: forbiddenCoreField("mã kho"),
+  orderId: forbiddenCoreField("mã đơn hàng"),
+  goodsCategoryId: forbiddenCoreField("mã loại hàng hóa"),
+  quantity: forbiddenCoreField("số lượng"),
 })
   .min(1)
   .messages({
-    "object.min": "At least one field must be provided to update",
+    "object.min": "Phải cung cấp ít nhất một trường để cập nhật",
   });
 
 const paramReceiptIdSchema = Joi.object({
   receiptId: Joi.string().pattern(objectIdPattern).required().messages({
-    "string.pattern.base": "Receipt ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã phiếu nhập kho không hợp lệ",
+    "any.required": "Mã phiếu nhập kho là bắt buộc",
   }),
 });
 
 const paramReceiptCodeSchema = Joi.object({
   receiptCode: Joi.string().trim().required().messages({
-    "any.required": "Receipt Code is required",
-    "string.empty": "Receipt Code cannot be empty",
+    "any.required": "Mã code phiếu nhập kho là bắt buộc",
+    "string.empty": "Mã code phiếu nhập kho không được để trống",
   }),
 });
 
 const paramOrderIdSchema = Joi.object({
   orderId: Joi.string().pattern(objectIdPattern).required().messages({
-    "string.pattern.base": "Order ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã đơn hàng không hợp lệ",
+    "any.required": "Mã đơn hàng là bắt buộc",
   }),
 });
 
 const queryReceiptSchema = Joi.object({
   page: Joi.number().integer().min(1).messages({
-    "number.base": "Page must be a number",
-    "number.integer": "Page must be an integer",
-    "number.min": "Page must be greater than or equal to 1",
+    "number.base": "Số trang phải là số",
+    "number.integer": "Số trang phải là số nguyên",
+    "number.min": "Số trang phải lớn hơn hoặc bằng 1",
   }),
 
   limit: Joi.number().integer().min(1).max(100).messages({
-    "number.base": "Limit must be a number",
-    "number.integer": "Limit must be an integer",
-    "number.min": "Limit must be at least 1",
-    "number.max": "Limit cannot exceed 100",
+    "number.base": "Giới hạn hiển thị phải là số",
+    "number.integer": "Giới hạn hiển thị phải là số nguyên",
+    "number.min": "Giới hạn hiển thị phải lớn hơn hoặc bằng 1",
+    "number.max": "Giới hạn hiển thị không được vượt quá 100",
   }),
 
   receiptCode: Joi.string().trim().messages({
-    "string.empty": "Receipt Code cannot be empty",
+    "string.empty": "Mã code phiếu nhập kho không được để trống",
   }),
 
   warehouseId: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base": "Warehouse ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã kho không hợp lệ",
   }),
 
   orderId: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base": "Order ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã đơn hàng không hợp lệ",
   }),
 
   goodsCategoryId: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base": "Goods Category ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã loại hàng hóa không hợp lệ",
   }),
 
   receivedBy: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base": "Received By must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã người nhập kho không hợp lệ",
   }),
 
   status: Joi.string().valid("completed", "cancelled").messages({
-    "any.only": "Status must be either 'completed' or 'cancelled'",
+    "any.only": "Trạng thái phải là 'completed' hoặc 'cancelled'",
   }),
 
   condition: Joi.string().valid("good", "damaged").messages({
-    "any.only": "Condition must be either 'good' or 'damaged'",
+    "any.only": "Tình trạng hàng hóa phải là 'good' hoặc 'damaged'",
   }),
 
   fromDate: Joi.date().iso().messages({
-    "date.format": "fromDate must follow ISO 8601 format",
+    "date.format": "Ngày bắt đầu phải đúng định dạng ISO 8601",
   }),
 
   toDate: Joi.date().iso().messages({
-    "date.format": "toDate must follow ISO 8601 format",
+    "date.format": "Ngày kết thúc phải đúng định dạng ISO 8601",
   }),
 
   sortBy: Joi.string().valid("createdAt", "receivedAt", "quantity").messages({
-    "any.only": "sortBy must be one of: createdAt, receivedAt, quantity",
+    "any.only":
+      "Trường sắp xếp phải là một trong các giá trị: createdAt, receivedAt, quantity",
   }),
 
   sortOrder: Joi.string().valid("asc", "desc").messages({
-    "any.only": "sortOrder must be either 'asc' or 'desc'",
+    "any.only": "Thứ tự sắp xếp phải là 'asc' hoặc 'desc'",
   }),
 });
 

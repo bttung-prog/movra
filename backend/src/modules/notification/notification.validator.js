@@ -3,8 +3,8 @@ import Joi from "joi";
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)
   .messages({
-    "string.pattern.base": "Invalid ID format",
-    "any.required": "ID is required",
+    "string.pattern.base": "Định dạng ID không hợp lệ",
+    "any.required": "ID là bắt buộc",
   });
 
 const queryNotificationSchema = Joi.object({
@@ -15,7 +15,7 @@ const queryNotificationSchema = Joi.object({
 
 const paramNotificationIdSchema = Joi.object({
   id: objectId.required().messages({
-    "any.required": "Notification ID is required",
+    "any.required": "Mã thông báo là bắt buộc",
   }),
 });
 

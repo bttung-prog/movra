@@ -6,15 +6,25 @@ import { SHIPPING_MODES } from "../../constants/shippingModes.js";
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)
   .messages({
-    "string.pattern.base": "Invalid ID format",
-    "any.required": "ID is required",
+    "string.pattern.base": "Định dạng ID không hợp lệ",
+    "any.required": "ID là bắt buộc",
   });
 
 const serviceTypesEnum = Object.values(SERVICE_TYPES);
 
 const locationSchema = Joi.object({
-  latitude: Joi.number().min(-90).max(90).required(),
-  longitude: Joi.number().min(-180).max(180).required(),
+  latitude: Joi.number().min(-90).max(90).required().messages({
+    "number.base": "Vĩ độ phải là số",
+    "number.min": "Vĩ độ phải nằm trong khoảng từ -90 đến 90",
+    "number.max": "Vĩ độ phải nằm trong khoảng từ -90 đến 90",
+    "any.required": "Vĩ độ là bắt buộc",
+  }),
+  longitude: Joi.number().min(-180).max(180).required().messages({
+    "number.base": "Kinh độ phải là số",
+    "number.min": "Kinh độ phải nằm trong khoảng từ -180 đến 180",
+    "number.max": "Kinh độ phải nằm trong khoảng từ -180 đến 180",
+    "any.required": "Kinh độ là bắt buộc",
+  }),
 });
 
 const calculateFeeSchema = Joi.object({
@@ -25,25 +35,25 @@ const calculateFeeSchema = Joi.object({
     .valid(...Object.values(SHIPPING_MODES))
     .default(SHIPPING_MODES.CONSOLIDATED),
   weight: Joi.number().positive().required().messages({
-    "any.required": "Weight is required",
-    "number.positive": "Weight must be greater than 0",
+    "any.required": "Khối lượng là bắt buộc",
+    "number.positive": "Khối lượng phải lớn hơn 0",
   }),
   // cm — required for volumetric weight
   length: Joi.number().positive().required().messages({
-    "any.required": "Length is required",
-    "number.positive": "Length must be greater than 0",
+    "any.required": "Chiều dài là bắt buộc",
+    "number.positive": "Chiều dài phải lớn hơn 0",
   }),
   width: Joi.number().positive().required().messages({
-    "any.required": "Width is required",
-    "number.positive": "Width must be greater than 0",
+    "any.required": "Chiều rộng là bắt buộc",
+    "number.positive": "Chiều rộng phải lớn hơn 0",
   }),
   height: Joi.number().positive().required().messages({
-    "any.required": "Height is required",
-    "number.positive": "Height must be greater than 0",
+    "any.required": "Chiều cao là bắt buộc",
+    "number.positive": "Chiều cao phải lớn hơn 0",
   }),
   quantity: Joi.number().integer().positive().default(1),
   distance: Joi.number().positive().optional().messages({
-    "number.positive": "Distance must be greater than 0",
+    "number.positive": "Khoảng cách phải lớn hơn 0",
   }),
   routeId: objectId.optional(),
   pickupLocation: locationSchema.optional(),
@@ -55,21 +65,26 @@ const calculateFeeSchema = Joi.object({
   .and("pickupLocation", "deliveryLocation")
   .messages({
     "object.missing":
-      "Either distance, routeId, or pickupLocation & deliveryLocation must be provided",
+      "Phải cung cấp khoảng cách, mã tuyến đường, hoặc cặp tọa độ điểm lấy và giao hàng",
     "object.and":
-      "Both pickupLocation and deliveryLocation must be provided together",
+      "Phải cung cấp đồng thời cả tọa độ điểm lấy hàng và điểm giao hàng",
   });
 
 const createShippingRateSchema = Joi.object({
   name: Joi.string().trim().required().messages({
-    "any.required": "Shipping rate name is required",
-    "string.empty": "Shipping rate name cannot be empty",
+    "any.required": "Tên biểu phí vận chuyển là bắt buộc",
+    "string.empty": "Tên biểu phí vận chuyển không được để trống",
   }),
   serviceType: Joi.string()
     .valid(...serviceTypesEnum)
-    .required(),
+    .required()
+    .messages({
+      "any.required": "Loại dịch vụ là bắt buộc",
+      "any.only": `Loại dịch vụ phải là một trong các giá trị: ${serviceTypesEnum.join(", ")}`,
+    }),
   basePrice: Joi.number().min(0).required().messages({
-    "any.required": "Base price is required",
+    "any.required": "Giá cước cơ bản là bắt buộc",
+    "number.min": "Giá cước cơ bản không được âm",
   }),
   baseWeight: Joi.number().min(0).optional(),
   extraWeightPrice: Joi.number().min(0).optional(),

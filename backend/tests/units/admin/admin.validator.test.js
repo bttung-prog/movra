@@ -203,7 +203,7 @@ describe("adminValidator status, password, ID, and query schemas", () => {
     ).toBeDefined();
     expect(
       adminValidator.resetPasswordSchema.validate({}).error?.details[0].message,
-    ).toBe("New password is required");
+    ).toBe("Mật khẩu mới là bắt buộc");
     expect(
       adminValidator.paramUserIdSchema.validate({ userId }).error,
     ).toBeUndefined();
