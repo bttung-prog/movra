@@ -245,6 +245,7 @@ const countUnfinishedOrdersByTrip = (tripId, tripType, session = null) => {
 const sumUnbilledShippingFeeByCustomer = async (
   customerId,
   excludedOrderIds = [],
+  session = null,
 ) => {
   const filter = {
     customerId: mongoose.Types.ObjectId.createFromHexString(String(customerId)),
@@ -261,7 +262,7 @@ const sumUnbilledShippingFeeByCustomer = async (
     $subtract: ["$shippingFee", { $ifNull: ["$shippingFeePaidAmount", 0] }],
   };
 
-  const [result] = await Order.aggregate([
+  const query = Order.aggregate([
     { $match: filter },
     {
       $group: {
@@ -278,6 +279,12 @@ const sumUnbilledShippingFeeByCustomer = async (
       },
     },
   ]);
+
+  if (session) {
+    query.session(session);
+  }
+
+  const [result] = await query;
 
   return Number(result?.total || 0);
 };

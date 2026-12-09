@@ -73,6 +73,16 @@ const updateById = (
     .lean();
 };
 
+const lockForCreditCheck = (customerId, session = null) => {
+  return Customer.findOneAndUpdate(
+    { _id: customerId },
+    { $inc: { creditVersion: 1 } },
+    { new: true, session, timestamps: false },
+  )
+    .select("creditLimit")
+    .lean();
+};
+
 export default {
   create,
   findAll,
@@ -81,4 +91,5 @@ export default {
   findByIds,
   findByUserId,
   updateById,
+  lockForCreditCheck,
 };

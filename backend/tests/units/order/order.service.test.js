@@ -191,6 +191,7 @@ const transaction = {
   startTransaction: vi.fn(),
   commitTransaction: vi.fn().mockResolvedValue(undefined),
   abortTransaction: vi.fn().mockResolvedValue(undefined),
+  withTransaction: vi.fn((callback) => callback()),
   endSession: vi.fn(),
 };
 
@@ -507,6 +508,7 @@ describe("orderService.create", () => {
       customer: expect.objectContaining({ _id: "customer-1" }),
       paymentTerms: "net_30",
       additionalAmount: 25000,
+      session: transaction,
     });
     expect(mocks.createOrder).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -541,6 +543,33 @@ describe("orderService.create", () => {
 
     expect(mocks.createOrder).not.toHaveBeenCalled();
     expect(mocks.createTrackingLog).not.toHaveBeenCalled();
+  });
+
+  it("runs postpaid credit check and order creation inside withTransaction when no session is provided", async () => {
+    mocks.getCustomerById.mockResolvedValue({
+      _id: "customer-1",
+      userId: { _id: "user-1" },
+      walletBalance: 0,
+      creditLimit: 500000,
+      defaultPaymentTerms: "net_30",
+    });
+
+    const result = await orderService.create({ ...validCreatePayload });
+
+    expect(mocks.startSession).toHaveBeenCalledTimes(1);
+    expect(transaction.withTransaction).toHaveBeenCalledTimes(1);
+    expect(mocks.assertCreditAvailable).toHaveBeenCalledWith({
+      customer: expect.objectContaining({ _id: "customer-1" }),
+      paymentTerms: "net_30",
+      additionalAmount: 25000,
+      session: transaction,
+    });
+    expect(mocks.createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: "customer-1" }),
+      transaction,
+    );
+    expect(transaction.endSession).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ _id: "order-1", orderCode: "ORD-0001" });
   });
 
   it("applies the customer's contract discount and snapshots the pricing breakdown", async () => {

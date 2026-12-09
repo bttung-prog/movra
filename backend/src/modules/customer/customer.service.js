@@ -11,6 +11,22 @@ import userService from "../user/user.service.js";
 import customerCreditLogRepository from "./customerCreditLog.repository.js";
 import customerRepository from "./customer.repository.js";
 
+const mapDuplicateKeyError = (error) => {
+  if (error?.code !== 11000) {
+    return error;
+  }
+
+  if (error.keyPattern?.taxCode || error.keyValue?.taxCode) {
+    return new ApiError(409, CUSTOMER_MESSAGES.TAX_CODE_EXISTS);
+  }
+
+  if (error.keyPattern?.userId || error.keyValue?.userId) {
+    return new ApiError(409, CUSTOMER_MESSAGES.ALREADY_EXISTS);
+  }
+
+  return new ApiError(409, CUSTOMER_MESSAGES.ALREADY_EXISTS);
+};
+
 const create = async (userId, session = null) => {
   await userService.getById(userId, session);
 
@@ -23,7 +39,11 @@ const create = async (userId, session = null) => {
     throw new ApiError(409, CUSTOMER_MESSAGES.ALREADY_EXISTS);
   }
 
-  return customerRepository.create(userId, session);
+  try {
+    return await customerRepository.create(userId, session);
+  } catch (error) {
+    throw mapDuplicateKeyError(error);
+  }
 };
 
 const getAll = async ({
@@ -100,16 +120,20 @@ const updateById = async (
 ) => {
   await getById(customerId, session);
 
-  return customerRepository.updateById(
-    customerId,
-    updateData,
-    session,
-    conditions,
-  );
+  try {
+    return await customerRepository.updateById(
+      customerId,
+      updateData,
+      session,
+      conditions,
+    );
+  } catch (error) {
+    throw mapDuplicateKeyError(error);
+  }
 };
 
 const debitWallet = (customerId, amount, session = null) => {
-  if (!Number.isFinite(amount) || amount <= 0) {
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
     throw new ApiError(400, CUSTOMER_MESSAGES.INVALID_WALLET_DEBIT_AMOUNT);
   }
 
@@ -122,7 +146,7 @@ const debitWallet = (customerId, amount, session = null) => {
 };
 
 const adjustWalletBalance = (customerId, amount, session = null) => {
-  if (!Number.isFinite(amount) || amount === 0) {
+  if (!Number.isSafeInteger(amount) || amount === 0) {
     throw new ApiError(400, CUSTOMER_MESSAGES.INVALID_WALLET_ADJUSTMENT_AMOUNT);
   }
 
@@ -137,7 +161,11 @@ const adjustWalletBalance = (customerId, amount, session = null) => {
 const updateByUserId = async (userId, updateData) => {
   const customer = await getByUserId(userId);
 
-  return customerRepository.updateById(customer._id, updateData);
+  try {
+    return await customerRepository.updateById(customer._id, updateData);
+  } catch (error) {
+    throw mapDuplicateKeyError(error);
+  }
 };
 
 const buildCreditChanges = (existingCustomer, updates) => {
@@ -168,7 +196,11 @@ const updateByAdmin = async (customerId, updateData, changedBy = null) => {
   const changes = buildCreditChanges(existingCustomer, customerUpdate);
 
   if (Object.keys(changes).length === 0) {
-    return customerRepository.updateById(customerId, customerUpdate);
+    try {
+      return await customerRepository.updateById(customerId, customerUpdate);
+    } catch (error) {
+      throw mapDuplicateKeyError(error);
+    }
   }
 
   const session = await mongoose.startSession();
@@ -197,7 +229,7 @@ const updateByAdmin = async (customerId, updateData, changedBy = null) => {
     return updatedCustomer;
   } catch (error) {
     await session.abortTransaction();
-    throw error;
+    throw mapDuplicateKeyError(error);
   } finally {
     session.endSession();
   }

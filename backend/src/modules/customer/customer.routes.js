@@ -25,14 +25,14 @@ customerRouter.patch(
 
 customerRouter.get(
   "/",
-  authorize(ROLES.ADMIN),
+  authorize(ROLES.ADMIN, ROLES.ACCOUNTANT),
   validate(customerValidator.getAllSchema, "query"),
   customerController.getAll,
 );
 
 customerRouter.get(
   "/:customerId/credit-history",
-  authorize(ROLES.ADMIN),
+  authorize(ROLES.ADMIN, ROLES.ACCOUNTANT),
   validate(customerValidator.getByIdSchema, "params"),
   validate(customerValidator.creditHistoryQuerySchema, "query"),
   customerController.getCreditHistory,
@@ -40,7 +40,7 @@ customerRouter.get(
 
 customerRouter.get(
   "/:customerId",
-  authorize(ROLES.ADMIN),
+  authorize(ROLES.ADMIN, ROLES.ACCOUNTANT),
   validate(customerValidator.getByIdSchema, "params"),
   customerController.getById,
 );

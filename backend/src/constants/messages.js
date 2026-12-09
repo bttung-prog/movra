@@ -266,6 +266,7 @@ export const CUSTOMER_MESSAGES = {
   DELETE_SUCCESS: "Xóa khách hàng thành công",
   NOT_FOUND: "Không tìm thấy thông tin khách hàng",
   ALREADY_EXISTS: "Hồ sơ khách hàng đã tồn tại",
+  TAX_CODE_EXISTS: "Mã số thuế đã được sử dụng",
   INVALID_WALLET_DEBIT_AMOUNT: "Số tiền trừ ví không hợp lệ",
   INVALID_WALLET_ADJUSTMENT_AMOUNT: "Số tiền điều chỉnh ví không hợp lệ",
   CODE_GEN_FAILED: "Không thể tạo mã khách hàng duy nhất. Vui lòng thử lại.",
