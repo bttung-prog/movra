@@ -6,20 +6,21 @@ import { PAYMENT_TERMS } from "../../constants/paymentTerms.js";
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)
   .messages({
-    "string.pattern.base": "Invalid ID format",
-    "any.required": "ID is required",
+    "string.pattern.base": "Định dạng ID không hợp lệ",
+    "any.required": "ID là bắt buộc",
   });
 
 const moneyAmount = () =>
   Joi.number().integer().min(0).max(Number.MAX_SAFE_INTEGER).messages({
-    "number.integer": "Amount must be an integer",
-    "number.max": "Amount exceeds allowed limit",
+    "number.integer": "Số tiền phải là số nguyên",
+    "number.min": "Số tiền không được âm",
+    "number.max": "Số tiền vượt quá giới hạn cho phép",
   });
 
 const invoiceItemSchema = Joi.object({
   description: Joi.string().trim().required().messages({
-    "any.required": "Fee description is required",
-    "string.empty": "Fee description cannot be empty",
+    "any.required": "Mô tả khoản phí là bắt buộc",
+    "string.empty": "Mô tả khoản phí không được để trống",
   }),
   quantity: Joi.number()
     .integer()
@@ -27,10 +28,10 @@ const invoiceItemSchema = Joi.object({
     .max(Number.MAX_SAFE_INTEGER)
     .default(1),
   unitPrice: moneyAmount().required().messages({
-    "any.required": "Unit price is required",
+    "any.required": "Đơn giá là bắt buộc",
   }),
   amount: moneyAmount().required().messages({
-    "any.required": "Amount is required",
+    "any.required": "Thành tiền là bắt buộc",
   }),
 });
 
@@ -51,7 +52,12 @@ const createInvoiceSchema = Joi.object({
     .default(PAYMENT_TERMS.IMMEDIATE),
   items: Joi.array().items(invoiceItemSchema).optional(),
   notes: Joi.string().trim().allow("").optional(),
-}).or("orderIds", "customerId", "billingPeriod");
+})
+  .or("orderIds", "customerId", "billingPeriod")
+  .messages({
+    "object.missing":
+      "Phải cung cấp ít nhất một trong các thông tin: danh sách đơn hàng, khách hàng hoặc kỳ thanh toán",
+  });
 
 const updateInvoiceSchema = Joi.object({
   subTotal: moneyAmount().optional(),
@@ -64,7 +70,11 @@ const updateInvoiceSchema = Joi.object({
     .optional(),
   items: Joi.array().items(invoiceItemSchema).optional(),
   notes: Joi.string().trim().allow("").optional(),
-}).min(1);
+})
+  .min(1)
+  .messages({
+    "object.min": "Phải cung cấp ít nhất một trường để cập nhật",
+  });
 
 const queryInvoiceSchema = Joi.object({
   page: Joi.number().integer().min(1).default(1),
@@ -92,8 +102,8 @@ const paramInvoiceIdSchema = Joi.object({
 
 const paramInvoiceCodeSchema = Joi.object({
   invoiceCode: Joi.string().trim().required().messages({
-    "any.required": "Invoice code is required",
-    "string.empty": "Invoice code cannot be empty",
+    "any.required": "Mã hóa đơn là bắt buộc",
+    "string.empty": "Mã hóa đơn không được để trống",
   }),
 });
 
@@ -103,8 +113,8 @@ const statsQuerySchema = Joi.object({
 
 const cancelInvoiceSchema = Joi.object({
   reason: Joi.string().trim().required().messages({
-    "any.required": "Cancellation reason is required",
-    "string.empty": "Cancellation reason cannot be empty",
+    "any.required": "Lý do hủy hóa đơn là bắt buộc",
+    "string.empty": "Lý do hủy hóa đơn không được để trống",
   }),
 });
 

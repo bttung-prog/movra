@@ -14,33 +14,33 @@ const endpointSchema = (position) =>
     warehouseId: Joi.string()
       .pattern(objectIdPattern)
       .messages({
-        "string.pattern.base": `${position} warehouse ID must be a valid MongoDB ObjectId`,
+        "string.pattern.base": `Mã kho ${position} không hợp lệ`,
       }),
 
     latitude: Joi.number()
       .min(-90)
       .max(90)
       .messages({
-        "number.base": `${position} latitude must be a number`,
-        "number.min": `${position} latitude must be between -90 and 90`,
-        "number.max": `${position} latitude must be between -90 and 90`,
+        "number.base": `Vĩ độ ${position} phải là số`,
+        "number.min": `Vĩ độ ${position} phải nằm trong khoảng từ -90 đến 90`,
+        "number.max": `Vĩ độ ${position} phải nằm trong khoảng từ -90 đến 90`,
       }),
 
     longitude: Joi.number()
       .min(-180)
       .max(180)
       .messages({
-        "number.base": `${position} longitude must be a number`,
-        "number.min": `${position} longitude must be between -180 and 180`,
-        "number.max": `${position} longitude must be between -180 and 180`,
+        "number.base": `Kinh độ ${position} phải là số`,
+        "number.min": `Kinh độ ${position} phải nằm trong khoảng từ -180 đến 180`,
+        "number.max": `Kinh độ ${position} phải nằm trong khoảng từ -180 đến 180`,
       }),
   })
     .xor("warehouseId", "latitude")
     .and("latitude", "longitude")
     .messages({
-      "object.xor": `${position} must define either a warehouse or coordinates`,
-      "object.and": `${position} must include both latitude and longitude`,
-      "object.missing": `${position} is required`,
+      "object.xor": `${position} phải chọn một trong hai: mã kho hoặc tọa độ`,
+      "object.and": `${position} phải cung cấp đồng thời cả vĩ độ và kinh độ`,
+      "object.missing": `${position} là bắt buộc`,
     });
 
 const isSameEndpoint = (first, second) => {
@@ -62,19 +62,18 @@ const isSameEndpoint = (first, second) => {
 };
 
 const createSchema = Joi.object({
-  origin: endpointSchema("Origin").required(),
+  origin: endpointSchema("Điểm xuất phát").required(),
 
-  destination: endpointSchema("Destination").required(),
+  destination: endpointSchema("Điểm đến").required(),
 
   responsibleWarehouseId: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base":
-      "Responsible warehouse ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã kho phụ trách không hợp lệ",
   }),
 
   expectedDuration: Joi.number().positive().required().messages({
-    "any.required": "Expected duration is required",
-    "number.base": "Expected duration must be a number",
-    "number.positive": "Expected duration must be greater than 0",
+    "any.required": "Thời gian dự kiến là bắt buộc",
+    "number.base": "Thời gian dự kiến phải là số",
+    "number.positive": "Thời gian dự kiến phải lớn hơn 0",
   }),
 })
   .custom((value, helpers) => {
@@ -85,22 +84,21 @@ const createSchema = Joi.object({
     return value;
   }, "distinct route endpoints")
   .messages({
-    "any.invalid": "Origin and destination cannot be identical",
+    "any.invalid": "Điểm xuất phát và điểm đến không được trùng nhau",
   });
 
 const updateSchema = Joi.object({
-  origin: endpointSchema("Origin"),
+  origin: endpointSchema("Điểm xuất phát"),
 
-  destination: endpointSchema("Destination"),
+  destination: endpointSchema("Điểm đến"),
 
   responsibleWarehouseId: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base":
-      "Responsible warehouse ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã kho phụ trách không hợp lệ",
   }),
 
   expectedDuration: Joi.number().positive().messages({
-    "number.base": "Expected duration must be a number",
-    "number.positive": "Expected duration must be greater than 0",
+    "number.base": "Thời gian dự kiến phải là số",
+    "number.positive": "Thời gian dự kiến phải lớn hơn 0",
   }),
 })
   .min(1)
@@ -112,8 +110,8 @@ const updateSchema = Joi.object({
     return value;
   }, "distinct route endpoints")
   .messages({
-    "object.min": "At least one field must be provided for update",
-    "any.invalid": "Origin and destination cannot be identical",
+    "object.min": "Phải cung cấp ít nhất một trường để cập nhật",
+    "any.invalid": "Điểm xuất phát và điểm đến không được trùng nhau",
   });
 
 const statusSchema = Joi.object({
@@ -121,30 +119,30 @@ const statusSchema = Joi.object({
     .valid(...Object.values(ROUTE_STATUSES))
     .required()
     .messages({
-      "any.required": "Route status is required",
-      "any.only": `Status must be one of: ${Object.values(ROUTE_STATUSES).join(", ")}`,
+      "any.required": "Trạng thái tuyến đường là bắt buộc",
+      "any.only": `Trạng thái tuyến đường phải là một trong các giá trị: ${Object.values(ROUTE_STATUSES).join(", ")}`,
     }),
 });
 
 const paramSchema = Joi.object({
   routeId: Joi.string().pattern(objectIdPattern).required().messages({
-    "any.required": "Route ID is required",
-    "string.pattern.base": "Route ID must be a valid MongoDB ObjectId",
+    "any.required": "Mã tuyến đường là bắt buộc",
+    "string.pattern.base": "Mã tuyến đường không hợp lệ",
   }),
 });
 
 const querySchema = Joi.object({
   page: Joi.number().integer().min(1).messages({
-    "number.base": "Page must be a number",
-    "number.integer": "Page must be an integer",
-    "number.min": "Page must be greater than or equal to 1",
+    "number.base": "Số trang phải là số",
+    "number.integer": "Số trang phải là số nguyên",
+    "number.min": "Số trang phải lớn hơn hoặc bằng 1",
   }),
 
   limit: Joi.number().integer().min(1).max(100).messages({
-    "number.base": "Limit must be a number",
-    "number.integer": "Limit must be an integer",
-    "number.min": "Limit must be greater than or equal to 1",
-    "number.max": "Limit must be less than or equal to 100",
+    "number.base": "Giới hạn hiển thị phải là số",
+    "number.integer": "Giới hạn hiển thị phải là số nguyên",
+    "number.min": "Giới hạn hiển thị phải lớn hơn hoặc bằng 1",
+    "number.max": "Giới hạn hiển thị không được vượt quá 100",
   }),
 
   originWarehouseId: Joi.string().pattern(objectIdPattern).optional(),

@@ -7,26 +7,30 @@ import { WALLET_TRANSACTION_STATUSES } from "../../constants/walletTransactionSt
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)
   .messages({
-    "string.pattern.base": "Invalid ID format",
-    "any.required": "ID is required",
+    "string.pattern.base": "Định dạng ID không hợp lệ",
+    "any.required": "ID là bắt buộc",
   });
 
 const moneyAmount = () =>
   Joi.number().integer().min(1).max(Number.MAX_SAFE_INTEGER).messages({
-    "number.integer": "Amount must be an integer",
-    "number.min": "Amount must be greater than 0",
-    "number.max": "Amount exceeds allowed limit",
+    "number.integer": "Số tiền phải là số nguyên",
+    "number.min": "Số tiền phải lớn hơn 0",
+    "number.max": "Số tiền vượt quá giới hạn cho phép",
   });
 
 const topUpSchema = Joi.object({
   amount: moneyAmount().required().messages({
-    "any.required": "Top-up amount is required",
-    "number.min": "Top-up amount must be greater than 0",
+    "any.required": "Số tiền nạp là bắt buộc",
+    "number.min": "Số tiền nạp phải lớn hơn 0",
   }),
   paymentMethod: Joi.string()
     .valid(PAYMENT_METHODS.BANK, PAYMENT_METHODS.E_WALLET)
     .default(PAYMENT_METHODS.BANK),
-  transactionReference: Joi.string().trim().min(1).required(),
+  transactionReference: Joi.string().trim().min(1).required().messages({
+    "any.required": "Mã tham chiếu giao dịch là bắt buộc",
+    "string.empty": "Mã tham chiếu giao dịch không được để trống",
+    "string.min": "Mã tham chiếu giao dịch không được để trống",
+  }),
   proofUrl: Joi.string().trim().uri().allow("").optional(),
   notes: Joi.string().trim().allow("").optional(),
 });
@@ -34,8 +38,15 @@ const topUpSchema = Joi.object({
 const adjustmentSchema = Joi.object({
   customerId: objectId.required(),
   amount: moneyAmount().required(),
-  direction: Joi.string().valid("credit", "debit").required(),
-  reason: Joi.string().trim().min(1).max(500).required(),
+  direction: Joi.string().valid("credit", "debit").required().messages({
+    "any.required": "Loại điều chỉnh là bắt buộc",
+    "any.only": "Loại điều chỉnh phải là 'credit' hoặc 'debit'",
+  }),
+  reason: Joi.string().trim().min(1).max(500).required().messages({
+    "any.required": "Lý do điều chỉnh là bắt buộc",
+    "string.empty": "Lý do điều chỉnh không được để trống",
+    "string.max": "Lý do điều chỉnh không được vượt quá 500 ký tự",
+  }),
 });
 
 const queryWalletTransactionSchema = Joi.object({
@@ -58,8 +69,8 @@ const paramIdSchema = Joi.object({
 
 const paramCodeSchema = Joi.object({
   code: Joi.string().trim().required().messages({
-    "any.required": "Transaction code is required",
-    "string.empty": "Transaction code cannot be empty",
+    "any.required": "Mã giao dịch là bắt buộc",
+    "string.empty": "Mã giao dịch không được để trống",
   }),
 });
 

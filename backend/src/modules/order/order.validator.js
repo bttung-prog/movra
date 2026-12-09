@@ -8,8 +8,8 @@ import { SHIPPING_MODES } from "../../constants/shippingModes.js";
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)
   .messages({
-    "string.pattern.base": "Invalid ID format",
-    "any.required": "ID is required",
+    "string.pattern.base": "Định dạng ID không hợp lệ",
+    "any.required": "ID là bắt buộc",
   });
 
 const phonePattern = /^[0-9]{10,11}$/;
@@ -19,35 +19,46 @@ const orderTypeEnum = Object.values(SERVICE_TYPES);
 const shippingModeEnum = Object.values(SHIPPING_MODES);
 
 const locationSchema = Joi.object({
-  latitude: Joi.number().min(-90).max(90).required(),
-  longitude: Joi.number().min(-180).max(180).required(),
+  latitude: Joi.number().min(-90).max(90).required().messages({
+    "number.base": "Vĩ độ phải là số",
+    "number.min": "Vĩ độ phải nằm trong khoảng từ -90 đến 90",
+    "number.max": "Vĩ độ phải nằm trong khoảng từ -90 đến 90",
+    "any.required": "Vĩ độ là bắt buộc",
+  }),
+  longitude: Joi.number().min(-180).max(180).required().messages({
+    "number.base": "Kinh độ phải là số",
+    "number.min": "Kinh độ phải nằm trong khoảng từ -180 đến 180",
+    "number.max": "Kinh độ phải nằm trong khoảng từ -180 đến 180",
+    "any.required": "Kinh độ là bắt buộc",
+  }),
 });
 
 const createOrderSchema = Joi.object({
   customerId: objectId.optional(),
 
   senderName: Joi.string().trim().required().messages({
-    "any.required": "Sender name is required",
-    "string.empty": "Sender name cannot be empty",
+    "any.required": "Tên người gửi là bắt buộc",
+    "string.empty": "Tên người gửi không được để trống",
   }),
 
   senderPhone: Joi.string().trim().pattern(phonePattern).required().messages({
-    "any.required": "Sender phone is required",
-    "string.pattern.base": "Sender phone must have 10 to 11 digits",
+    "any.required": "Số điện thoại người gửi là bắt buộc",
+    "string.pattern.base":
+      "Số điện thoại người gửi phải có từ 10 đến 11 chữ số",
   }),
 
   senderAddress: Joi.string().trim().required().messages({
-    "any.required": "Sender address is required",
-    "string.empty": "Sender address cannot be empty",
+    "any.required": "Địa chỉ người gửi là bắt buộc",
+    "string.empty": "Địa chỉ người gửi không được để trống",
   }),
 
   pickupLocation: locationSchema.optional().messages({
-    "any.required": "Pickup location coordinates are required",
+    "any.required": "Tọa độ điểm lấy hàng là bắt buộc",
   }),
 
   recipientName: Joi.string().trim().required().messages({
-    "any.required": "Recipient name is required",
-    "string.empty": "Recipient name cannot be empty",
+    "any.required": "Tên người nhận là bắt buộc",
+    "string.empty": "Tên người nhận không được để trống",
   }),
 
   recipientPhone: Joi.string()
@@ -55,51 +66,53 @@ const createOrderSchema = Joi.object({
     .pattern(phonePattern)
     .required()
     .messages({
-      "any.required": "Recipient phone is required",
-      "string.pattern.base": "Recipient phone must have 10 to 11 digits",
+      "any.required": "Số điện thoại người nhận là bắt buộc",
+      "string.pattern.base":
+        "Số điện thoại người nhận phải có từ 10 đến 11 chữ số",
     }),
 
   recipientAddress: Joi.string().trim().required().messages({
-    "any.required": "Recipient address is required",
-    "string.empty": "Recipient address cannot be empty",
+    "any.required": "Địa chỉ người nhận là bắt buộc",
+    "string.empty": "Địa chỉ người nhận không được để trống",
   }),
 
   deliveryLocation: locationSchema.optional(),
 
   goodCategory: objectId.required().messages({
-    "any.required": "goodCategory is required",
+    "any.required": "Loại hàng hóa là bắt buộc",
   }),
 
   // kg
   weight: Joi.number().positive().required().messages({
-    "any.required": "Weight is required",
-    "number.positive": "Weight must be greater than 0",
+    "any.required": "Khối lượng là bắt buộc",
+    "number.positive": "Khối lượng phải lớn hơn 0",
   }),
 
   // cm
   length: Joi.number().positive().required().messages({
-    "any.required": "Length is required",
-    "number.positive": "Length must be greater than 0",
+    "any.required": "Chiều dài là bắt buộc",
+    "number.positive": "Chiều dài phải lớn hơn 0",
   }),
 
   width: Joi.number().positive().required().messages({
-    "any.required": "Width is required",
-    "number.positive": "Width must be greater than 0",
+    "any.required": "Chiều rộng là bắt buộc",
+    "number.positive": "Chiều rộng phải lớn hơn 0",
   }),
 
   height: Joi.number().positive().required().messages({
-    "any.required": "Height is required",
-    "number.positive": "Height must be greater than 0",
+    "any.required": "Chiều cao là bắt buộc",
+    "number.positive": "Chiều cao phải lớn hơn 0",
   }),
 
   quantity: Joi.number().integer().positive().required().messages({
-    "any.required": "Quantity is required",
-    "number.positive": "Quantity must be greater than 0",
+    "any.required": "Số lượng là bắt buộc",
+    "number.integer": "Số lượng phải là số nguyên",
+    "number.positive": "Số lượng phải lớn hơn 0",
   }),
 
   codAmount: Joi.number().integer().min(0).default(0).messages({
-    "number.min": "COD amount cannot be negative",
-    "number.integer": "COD amount must be an integer",
+    "number.min": "Tiền thu hộ COD không được âm",
+    "number.integer": "Tiền thu hộ COD phải là số nguyên",
   }),
 
   routeId: objectId.optional(),
@@ -122,13 +135,23 @@ const createOrderSchema = Joi.object({
 const updateOrderSchema = Joi.object({
   senderName: Joi.string().trim().optional(),
 
-  senderPhone: Joi.string().trim().pattern(phonePattern).optional(),
+  senderPhone: Joi.string().trim().pattern(phonePattern).optional().messages({
+    "string.pattern.base":
+      "Số điện thoại người gửi phải có từ 10 đến 11 chữ số",
+  }),
 
   senderAddress: Joi.string().trim().optional(),
 
   recipientName: Joi.string().trim().optional(),
 
-  recipientPhone: Joi.string().trim().pattern(phonePattern).optional(),
+  recipientPhone: Joi.string()
+    .trim()
+    .pattern(phonePattern)
+    .optional()
+    .messages({
+      "string.pattern.base":
+        "Số điện thoại người nhận phải có từ 10 đến 11 chữ số",
+    }),
 
   recipientAddress: Joi.string().trim().optional(),
 
@@ -138,19 +161,19 @@ const updateOrderSchema = Joi.object({
 })
   .min(1)
   .messages({
-    "object.min": "At least one field must be provided to update",
+    "object.min": "Phải cung cấp ít nhất một trường để cập nhật",
   });
 
 const paramOrderIdSchema = Joi.object({
   orderId: objectId.required().messages({
-    "any.required": "Order ID is required",
+    "any.required": "Mã đơn hàng là bắt buộc",
   }),
 });
 
 const paramOrderCodeSchema = Joi.object({
   orderCode: Joi.string().trim().required().messages({
-    "any.required": "Order code is required",
-    "string.empty": "Order code cannot be empty",
+    "any.required": "Mã vận đơn là bắt buộc",
+    "string.empty": "Mã vận đơn không được để trống",
   }),
 });
 
@@ -185,8 +208,8 @@ const createTrackingLogSchema = Joi.object({
     .valid(...orderStatusEnum)
     .required()
     .messages({
-      "any.only": `Status must be one of: ${orderStatusEnum.join(", ")}`,
-      "any.required": "Status is required",
+      "any.only": `Trạng thái phải là một trong các giá trị: ${orderStatusEnum.join(", ")}`,
+      "any.required": "Trạng thái là bắt buộc",
     }),
   latitude: Joi.number().min(-90).max(90).optional(),
   longitude: Joi.number().min(-180).max(180).optional(),
@@ -197,12 +220,16 @@ const createTrackingLogSchema = Joi.object({
 
 const pickupConfirmationSchema = Joi.object({
   outcome: Joi.string().valid("picked_up", "failed").required().messages({
-    "any.required": "Pickup outcome is required",
-    "any.only": "Pickup outcome must be 'picked_up' or 'failed'",
+    "any.required": "Kết quả lấy hàng là bắt buộc",
+    "any.only": "Kết quả lấy hàng phải là 'picked_up' hoặc 'failed'",
   }),
   notes: Joi.when("outcome", {
     is: "failed",
-    then: Joi.string().trim().min(1).required(),
+    then: Joi.string().trim().min(1).required().messages({
+      "any.required": "Ghi chú là bắt buộc khi lấy hàng thất bại",
+      "string.empty": "Ghi chú không được để trống khi lấy hàng thất bại",
+      "string.min": "Ghi chú không được để trống khi lấy hàng thất bại",
+    }),
     otherwise: Joi.string().trim().allow("").optional(),
   }),
 });
@@ -215,7 +242,7 @@ const queryTrackingLogSchema = Joi.object({
 
 const paramTripIdSchema = Joi.object({
   tripId: objectId.required().messages({
-    "any.required": "Trip ID is required",
+    "any.required": "Mã chuyến đi là bắt buộc",
   }),
 });
 
@@ -235,18 +262,18 @@ const cancelOrderSchema = Joi.object({
 
 const assignOrdersSchema = Joi.object({
   tripId: objectId.required().messages({
-    "any.required": "tripId is required",
+    "any.required": "Mã chuyến đi là bắt buộc",
   }),
   orderIds: Joi.array().items(objectId).min(1).required().messages({
-    "any.required": "orderIds are required",
-    "array.min": "At least one orderId is required",
+    "any.required": "Danh sách mã đơn hàng là bắt buộc",
+    "array.min": "Phải có ít nhất một mã đơn hàng",
   }),
 });
 
 const unassignOrdersSchema = Joi.object({
   orderIds: Joi.array().items(objectId).min(1).required().messages({
-    "any.required": "orderIds are required",
-    "array.min": "At least one orderId is required",
+    "any.required": "Danh sách mã đơn hàng là bắt buộc",
+    "array.min": "Phải có ít nhất một mã đơn hàng",
   }),
 });
 

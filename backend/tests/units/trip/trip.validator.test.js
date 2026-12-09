@@ -26,7 +26,9 @@ describe("tripValidator.createTripSchema", () => {
       });
 
       expect(result.error).toBeDefined();
-      expect(result.error.details[0].message).toBe("Route ID is required");
+      expect(result.error.details[0].message).toBe(
+        "Mã tuyến đường là bắt buộc",
+      );
     }
   });
 
@@ -101,7 +103,8 @@ describe("tripValidator.updateTripSchema", () => {
 
     expect(result.error?.details[0]).toMatchObject({
       type: "date.greater",
-      message: "Planned end date must be after planned start date",
+      message:
+        "Thời gian kết thúc dự kiến phải sau thời gian khởi hành dự kiến",
     });
   });
 });

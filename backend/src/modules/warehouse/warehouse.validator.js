@@ -7,17 +7,21 @@ const validStatuses = Object.values(WAREHOUSE_STATUSES);
 
 const createSchema = Joi.object({
   warehouseName: Joi.string().trim().required().messages({
-    "any.required": "Warehouse name is required",
-    "string.empty": "Warehouse name cannot be empty",
+    "any.required": "Tên kho là bắt buộc",
+    "string.empty": "Tên kho không được để trống",
   }),
   warehouseAddress: Joi.string().trim().required().messages({
-    "any.required": "Warehouse address is required",
-    "string.empty": "Warehouse address cannot be empty",
+    "any.required": "Địa chỉ kho là bắt buộc",
+    "string.empty": "Địa chỉ kho không được để trống",
   }),
   latitude: Joi.number().min(-90).max(90),
   longitude: Joi.number().min(-180).max(180),
   status: Joi.string().valid(...validStatuses),
-}).and("latitude", "longitude");
+})
+  .and("latitude", "longitude")
+  .messages({
+    "object.and": "Vĩ độ và kinh độ phải được cung cấp cùng nhau",
+  });
 
 const updateSchema = Joi.object({
   warehouseName: Joi.string().trim(),
@@ -27,41 +31,46 @@ const updateSchema = Joi.object({
   status: Joi.string().valid(...validStatuses),
 })
   .and("latitude", "longitude")
-  .min(1);
+  .min(1)
+  .messages({
+    "object.and": "Vĩ độ và kinh độ phải được cung cấp cùng nhau",
+    "object.min": "Phải cung cấp ít nhất một trường để cập nhật",
+  });
 
 const changeStatusSchema = Joi.object({
   status: Joi.string()
     .valid(...validStatuses)
     .required()
     .messages({
-      "any.required": "Status is required",
-      "any.only": `Status must be one of: ${validStatuses.join(", ")}`,
+      "any.required": "Trạng thái là bắt buộc",
+      "any.only": `Trạng thái phải là một trong các giá trị: ${validStatuses.join(", ")}`,
     }),
 });
 
 const paramSchema = Joi.object({
   warehouseId: Joi.string().pattern(objectIdPattern).required().messages({
-    "string.pattern.base": "Warehouse ID must be a valid MongoDB ObjectId",
+    "any.required": "Mã kho là bắt buộc",
+    "string.pattern.base": "Mã kho không hợp lệ",
   }),
 });
 
 const querySchema = Joi.object({
   search: Joi.string().trim().allow(""),
   page: Joi.number().integer().min(1).messages({
-    "number.base": "Page must be a number",
-    "number.integer": "Page must be an integer",
-    "number.min": "Page must be greater than or equal to 1",
+    "number.base": "Số trang phải là số",
+    "number.integer": "Số trang phải là số nguyên",
+    "number.min": "Số trang phải lớn hơn hoặc bằng 1",
   }),
   limit: Joi.number().integer().min(1).max(100).messages({
-    "number.base": "Limit must be a number",
-    "number.integer": "Limit must be an integer",
-    "number.min": "Limit must be greater than or equal to 1",
-    "number.max": "Limit must be less than or equal to 100",
+    "number.base": "Giới hạn hiển thị phải là số",
+    "number.integer": "Giới hạn hiển thị phải là số nguyên",
+    "number.min": "Giới hạn hiển thị phải lớn hơn hoặc bằng 1",
+    "number.max": "Giới hạn hiển thị không được vượt quá 100",
   }),
   status: Joi.string()
     .valid(...validStatuses)
     .messages({
-      "any.only": `Status must be one of: ${validStatuses.join(", ")}`,
+      "any.only": `Trạng thái phải là một trong các giá trị: ${validStatuses.join(", ")}`,
     }),
   isDeleted: Joi.boolean().default(false),
 });

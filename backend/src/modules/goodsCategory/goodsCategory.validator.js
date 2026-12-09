@@ -4,67 +4,75 @@ const objectIdPattern = /^[0-9a-fA-F]{24}$/;
 
 const createGoodsCategorySchema = Joi.object({
   goodsCategoryName: Joi.string().trim().min(2).max(100).required().messages({
-    "any.required": "Goods category name is required",
-    "string.empty": "Goods category name cannot be empty",
-    "string.min": "Goods category name must be at least 2 characters",
-    "string.max": "Goods category name cannot exceed 100 characters",
+    "any.required": "Tên loại hàng hóa là bắt buộc",
+    "string.empty": "Tên loại hàng hóa không được để trống",
+    "string.min": "Tên loại hàng hóa phải có ít nhất 2 ký tự",
+    "string.max": "Tên loại hàng hóa không được vượt quá 100 ký tự",
   }),
 
   description: Joi.string().trim().max(500).allow("").default("").messages({
-    "string.max": "Description cannot exceed 500 characters",
+    "string.max": "Mô tả không được vượt quá 500 ký tự",
   }),
 });
 
 const updateGoodsCategorySchema = Joi.object({
   goodsCategoryName: Joi.string().trim().min(2).max(100).messages({
-    "string.empty": "Goods category name cannot be empty",
-    "string.min": "Goods category name must be at least 2 characters",
-    "string.max": "Goods category name cannot exceed 100 characters",
+    "string.empty": "Tên loại hàng hóa không được để trống",
+    "string.min": "Tên loại hàng hóa phải có ít nhất 2 ký tự",
+    "string.max": "Tên loại hàng hóa không được vượt quá 100 ký tự",
   }),
 
   description: Joi.string().trim().max(500).allow("").messages({
-    "string.max": "Description cannot exceed 500 characters",
+    "string.max": "Mô tả không được vượt quá 500 ký tự",
   }),
 })
   .min(1)
   .messages({
-    "object.min": "At least one field must be provided to update",
+    "object.min": "Phải cung cấp ít nhất một trường để cập nhật",
   });
 
 const paramGoodsCategoryIdSchema = Joi.object({
   goodsCategoryId: Joi.string().pattern(objectIdPattern).required().messages({
-    "any.required": "Goods Category ID is required",
-    "string.empty": "Goods Category ID cannot be empty",
-    "string.pattern.base": "Goods Category ID must be a valid MongoDB ObjectId",
+    "any.required": "Mã loại hàng hóa là bắt buộc",
+    "string.empty": "Mã loại hàng hóa không được để trống",
+    "string.pattern.base": "Mã loại hàng hóa không hợp lệ",
   }),
 });
 
 const queryGoodsCategorySchema = Joi.object({
   page: Joi.number().integer().min(1).messages({
-    "number.base": "Page must be a number",
-    "number.integer": "Page must be an integer",
-    "number.min": "Page must be greater than or equal to 1",
+    "number.base": "Số trang phải là số",
+    "number.integer": "Số trang phải là số nguyên",
+    "number.min": "Số trang phải lớn hơn hoặc bằng 1",
   }),
 
   limit: Joi.number().integer().min(1).max(100).messages({
-    "number.base": "Limit must be a number",
-    "number.integer": "Limit must be an integer",
-    "number.min": "Limit must be at least 1",
-    "number.max": "Limit cannot exceed 100",
+    "number.base": "Giới hạn hiển thị phải là số",
+    "number.integer": "Giới hạn hiển thị phải là số nguyên",
+    "number.min": "Giới hạn hiển thị phải lớn hơn hoặc bằng 1",
+    "number.max": "Giới hạn hiển thị không được vượt quá 100",
   }),
 
   search: Joi.string().trim().max(100).allow(""),
 
-  status: Joi.string().valid("active", "deleted", "all").default("active").messages({
-    "any.only": "Status must be one of [active, deleted, all]",
-  }),
+  status: Joi.string()
+    .valid("active", "deleted", "all")
+    .default("active")
+    .messages({
+      "any.only":
+        "Trạng thái phải là một trong các giá trị: active, deleted, all",
+    }),
 
-  sortBy: Joi.string().valid("goodsCategoryName", "createdAt", "updatedAt").default("createdAt").messages({
-    "any.only": "sortBy must be one of [goodsCategoryName, createdAt, updatedAt]",
-  }),
+  sortBy: Joi.string()
+    .valid("goodsCategoryName", "createdAt", "updatedAt")
+    .default("createdAt")
+    .messages({
+      "any.only":
+        "Trường sắp xếp phải là một trong các giá trị: goodsCategoryName, createdAt, updatedAt",
+    }),
 
   sortOrder: Joi.string().valid("asc", "desc").default("desc").messages({
-    "any.only": "sortOrder must be either 'asc' or 'desc'",
+    "any.only": "Thứ tự sắp xếp phải là 'asc' hoặc 'desc'",
   }),
 });
 

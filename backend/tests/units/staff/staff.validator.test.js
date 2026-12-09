@@ -19,14 +19,12 @@ describe("staffValidator.createSchema", () => {
       warehouseId: "507f1f77bcf86cd799439012",
     });
 
-    expect(result.error.message).toContain(
-      "User ID must be a valid MongoDB ObjectId",
-    );
+    expect(result.error.message).toContain("Mã người dùng không hợp lệ");
   });
 
   it("requires userId and warehouseId", () => {
     const result = staffValidator.createSchema.validate({ userId: "" });
-    expect(result.error.message).toContain("User ID cannot be empty");
+    expect(result.error.message).toContain("Mã người dùng không được để trống");
     expect(result.error).toBeTruthy();
   });
 });
@@ -43,9 +41,7 @@ describe("staffValidator.transferWarehouseSchema", () => {
     const result = staffValidator.transferWarehouseSchema.validate({
       warehouseId: "bad-id",
     });
-    expect(result.error.message).toContain(
-      "Warehouse ID must be a valid MongoDB ObjectId",
-    );
+    expect(result.error.message).toContain("Mã kho không hợp lệ");
   });
 });
 
@@ -68,15 +64,13 @@ describe("staffValidator.param schemas", () => {
       staffId: "bad-staff-id",
     });
     expect(staffResult.error.message).toContain(
-      "Staff ID must be a valid MongoDB ObjectId",
+      "Mã nhân viên kho không hợp lệ",
     );
 
     const userResult = staffValidator.paramUserIdSchema.validate({
       userId: "bad-user-id",
     });
-    expect(userResult.error.message).toContain(
-      "User ID must be a valid MongoDB ObjectId",
-    );
+    expect(userResult.error.message).toContain("Mã người dùng không hợp lệ");
   });
 });
 
@@ -95,9 +89,7 @@ describe("staffValidator.querySchema", () => {
 
   it("rejects invalid pagination values", () => {
     const result = staffValidator.querySchema.validate({ page: 0, limit: 101 });
-    expect(result.error.message).toContain(
-      "Page must be greater than or equal to 1",
-    );
+    expect(result.error.message).toContain("Số trang phải lớn hơn hoặc bằng 1");
   });
 
   it("accepts blank search string", () => {

@@ -85,14 +85,14 @@ describe("receiptValidator update schemas", () => {
   });
 
   it.each([
-    ["warehouseId", warehouseId, "Warehouse ID cannot be modified"],
-    ["orderId", orderId, "Order ID cannot be modified"],
+    ["warehouseId", warehouseId, "Không được phép chỉnh sửa mã kho"],
+    ["orderId", orderId, "Không được phép chỉnh sửa mã đơn hàng"],
     [
       "goodsCategoryId",
       goodsCategoryId,
-      "Goods Category ID cannot be modified",
+      "Không được phép chỉnh sửa mã loại hàng hóa",
     ],
-    ["quantity", 5, "Quantity cannot be modified"],
+    ["quantity", 5, "Không được phép chỉnh sửa số lượng"],
   ])(
     "rejects forbidden core field %s even with stripUnknown enabled",
     (field, value, expectedMessage) => {

@@ -4,37 +4,37 @@ const objectIdPattern = /^[0-9a-fA-F]{24}$/;
 
 const createIssueSchema = Joi.object({
   orderId: Joi.string().pattern(objectIdPattern).required().messages({
-    "any.required": "Order ID is required",
-    "string.empty": "Order ID cannot be empty",
-    "string.pattern.base": "Order ID must be a valid MongoDB ObjectId",
+    "any.required": "Mã đơn hàng là bắt buộc",
+    "string.empty": "Mã đơn hàng không được để trống",
+    "string.pattern.base": "Mã đơn hàng không hợp lệ",
   }),
 
   goodsCategoryId: Joi.string().pattern(objectIdPattern).messages({
-    "string.empty": "Goods Category ID cannot be empty",
-    "string.pattern.base": "Goods Category ID must be a valid MongoDB ObjectId",
+    "string.empty": "Mã loại hàng hóa không được để trống",
+    "string.pattern.base": "Mã loại hàng hóa không hợp lệ",
   }),
 
   warehouseId: Joi.string().pattern(objectIdPattern).required().messages({
-    "any.required": "Warehouse ID is required",
-    "string.empty": "Warehouse ID cannot be empty",
-    "string.pattern.base": "Warehouse ID must be a valid MongoDB ObjectId",
+    "any.required": "Mã kho là bắt buộc",
+    "string.empty": "Mã kho không được để trống",
+    "string.pattern.base": "Mã kho không hợp lệ",
   }),
 
   tripId: Joi.string().pattern(objectIdPattern).required().messages({
-    "any.required": "Trip ID is required",
-    "string.empty": "Trip ID cannot be empty",
-    "string.pattern.base": "Trip ID must be a valid MongoDB ObjectId",
+    "any.required": "Mã chuyến đi là bắt buộc",
+    "string.empty": "Mã chuyến đi không được để trống",
+    "string.pattern.base": "Mã chuyến đi không hợp lệ",
   }),
 
   issuedBy: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base": "Issued By must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã người xuất kho không hợp lệ",
   }),
 
   quantity: Joi.number().integer().min(1).required().messages({
-    "any.required": "Quantity is required",
-    "number.base": "Quantity must be a number",
-    "number.integer": "Quantity must be an integer",
-    "number.min": "Quantity must be greater than or equal to 1",
+    "any.required": "Số lượng là bắt buộc",
+    "number.base": "Số lượng phải là số",
+    "number.integer": "Số lượng phải là số nguyên",
+    "number.min": "Số lượng phải lớn hơn hoặc bằng 1",
   }),
 
   note: Joi.string().max(500).allow("").default(""),
@@ -42,8 +42,8 @@ const createIssueSchema = Joi.object({
 
 const updateNoteSchema = Joi.object({
   note: Joi.string().max(500).allow("").required().messages({
-    "any.required": "Note is required",
-    "string.max": "Note cannot exceed 500 characters",
+    "any.required": "Ghi chú là bắt buộc",
+    "string.max": "Ghi chú không được vượt quá 500 ký tự",
   }),
 });
 
@@ -53,100 +53,104 @@ const cancelIssueSchema = Joi.object({
 
 const paramIssueIdSchema = Joi.object({
   issueId: Joi.string().pattern(objectIdPattern).required().messages({
-    "string.pattern.base": "Issue ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã phiếu xuất kho không hợp lệ",
+    "any.required": "Mã phiếu xuất kho là bắt buộc",
   }),
 });
 
 const paramIssueCodeSchema = Joi.object({
   issueCode: Joi.string().trim().required().messages({
-    "any.required": "Issue code is required",
-    "string.empty": "Issue code cannot be empty",
+    "any.required": "Mã code phiếu xuất kho là bắt buộc",
+    "string.empty": "Mã code phiếu xuất kho không được để trống",
   }),
 });
 
 const paramOrderIdSchema = Joi.object({
   orderId: Joi.string().pattern(objectIdPattern).required().messages({
-    "string.pattern.base": "Order ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã đơn hàng không hợp lệ",
+    "any.required": "Mã đơn hàng là bắt buộc",
   }),
 });
 
 const paramTripIdSchema = Joi.object({
   tripId: Joi.string().pattern(objectIdPattern).required().messages({
-    "string.pattern.base": "Trip ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã chuyến đi không hợp lệ",
+    "any.required": "Mã chuyến đi là bắt buộc",
   }),
 });
 
 const queryTripIssueSchema = Joi.object({
   page: Joi.number().integer().min(1).messages({
-    "number.base": "Page must be a number",
-    "number.integer": "Page must be an integer",
-    "number.min": "Page must be greater than or equal to 1",
+    "number.base": "Số trang phải là số",
+    "number.integer": "Số trang phải là số nguyên",
+    "number.min": "Số trang phải lớn hơn hoặc bằng 1",
   }),
 
   limit: Joi.number().integer().min(1).max(100).messages({
-    "number.base": "Limit must be a number",
-    "number.integer": "Limit must be an integer",
-    "number.min": "Limit must be at least 1",
-    "number.max": "Limit cannot exceed 100",
+    "number.base": "Giới hạn hiển thị phải là số",
+    "number.integer": "Giới hạn hiển thị phải là số nguyên",
+    "number.min": "Giới hạn hiển thị phải lớn hơn hoặc bằng 1",
+    "number.max": "Giới hạn hiển thị không được vượt quá 100",
   }),
 });
 
 const queryIssueSchema = Joi.object({
   page: Joi.number().integer().min(1).messages({
-    "number.base": "Page must be a number",
-    "number.integer": "Page must be an integer",
-    "number.min": "Page must be greater than or equal to 1",
+    "number.base": "Số trang phải là số",
+    "number.integer": "Số trang phải là số nguyên",
+    "number.min": "Số trang phải lớn hơn hoặc bằng 1",
   }),
 
   limit: Joi.number().integer().min(1).max(100).messages({
-    "number.base": "Limit must be a number",
-    "number.integer": "Limit must be an integer",
-    "number.min": "Limit must be at least 1",
-    "number.max": "Limit cannot exceed 100",
+    "number.base": "Giới hạn hiển thị phải là số",
+    "number.integer": "Giới hạn hiển thị phải là số nguyên",
+    "number.min": "Giới hạn hiển thị phải lớn hơn hoặc bằng 1",
+    "number.max": "Giới hạn hiển thị không được vượt quá 100",
   }),
 
   issueCode: Joi.string().trim().messages({
-    "string.empty": "Issue code cannot be empty",
+    "string.empty": "Mã code phiếu xuất kho không được để trống",
   }),
 
   warehouseId: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base": "Warehouse ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã kho không hợp lệ",
   }),
 
   orderId: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base": "Order ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã đơn hàng không hợp lệ",
   }),
 
   goodsCategoryId: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base": "Goods Category ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã loại hàng hóa không hợp lệ",
   }),
 
   tripId: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base": "Trip ID must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã chuyến đi không hợp lệ",
   }),
 
   issuedBy: Joi.string().pattern(objectIdPattern).messages({
-    "string.pattern.base": "Issued By must be a valid MongoDB ObjectId",
+    "string.pattern.base": "Mã người xuất kho không hợp lệ",
   }),
 
   status: Joi.string().valid("completed", "cancelled").messages({
-    "any.only": "Status must be either 'completed' or 'cancelled'",
+    "any.only": "Trạng thái phải là 'completed' hoặc 'cancelled'",
   }),
 
   fromDate: Joi.date().iso().messages({
-    "date.format": "fromDate must be a valid ISO date",
+    "date.format": "Ngày bắt đầu phải đúng định dạng ISO 8601",
   }),
 
   toDate: Joi.date().iso().messages({
-    "date.format": "toDate must be a valid ISO date",
+    "date.format": "Ngày kết thúc phải đúng định dạng ISO 8601",
   }),
 
   sortBy: Joi.string().valid("createdAt", "issuedAt", "quantity").messages({
-    "any.only": "sortBy must be one of: createdAt, issuedAt, quantity",
+    "any.only":
+      "Trường sắp xếp phải là một trong các giá trị: createdAt, issuedAt, quantity",
   }),
 
   sortOrder: Joi.string().valid("asc", "desc").messages({
-    "any.only": "sortOrder must be either 'asc' or 'desc'",
+    "any.only": "Thứ tự sắp xếp phải là 'asc' hoặc 'desc'",
   }),
 });
 

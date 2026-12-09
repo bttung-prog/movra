@@ -3,18 +3,18 @@ import Joi from "joi";
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)
   .messages({
-    "string.pattern.base": "Invalid ID format",
-    "any.required": "ID is required",
+    "string.pattern.base": "Định dạng ID không hợp lệ",
+    "any.required": "ID là bắt buộc",
   });
 
 const createFeedbackSchema = Joi.object({
   orderId: objectId.required().messages({
-    "any.required": "Order ID is required",
+    "any.required": "Mã đơn hàng là bắt buộc",
   }),
   rating: Joi.number().integer().min(1).max(5).required().messages({
-    "any.required": "Rating is required",
-    "number.min": "Rating must be at least 1 star",
-    "number.max": "Rating must be at most 5 stars",
+    "any.required": "Điểm đánh giá là bắt buộc",
+    "number.min": "Điểm đánh giá phải từ 1 sao trở lên",
+    "number.max": "Điểm đánh giá không được vượt quá 5 sao",
   }),
   tags: Joi.array().items(Joi.string().trim()).optional(),
   comment: Joi.string().trim().allow("").optional(),
@@ -22,8 +22,8 @@ const createFeedbackSchema = Joi.object({
 
 const driverResponseSchema = Joi.object({
   driverResponse: Joi.string().trim().required().messages({
-    "any.required": "Driver response is required",
-    "string.empty": "Driver response cannot be empty",
+    "any.required": "Phản hồi của tài xế là bắt buộc",
+    "string.empty": "Phản hồi của tài xế không được để trống",
   }),
 });
 
