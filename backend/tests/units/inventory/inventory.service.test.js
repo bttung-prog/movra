@@ -9,11 +9,9 @@ const mocks = vi.hoisted(() => ({
   findInStockByOrderId: vi.fn(),
   findByWarehouseAndOrder: vi.fn(),
   updateById: vi.fn(),
-  updateConditionByOrderId: vi.fn(),
   updateConditionById: vi.fn(),
   markAsIssuedAtomic: vi.fn(),
   markAsInStockAtomic: vi.fn(),
-  deleteById: vi.fn(),
   softDeleteInStockByWarehouseAndOrder: vi.fn(),
   aggregateStockByWarehouse: vi.fn(),
   getWarehouseById: vi.fn(),
@@ -31,11 +29,9 @@ vi.mock("../../../src/modules/inventory/inventory.repository.js", () => ({
     findInStockByOrderId: mocks.findInStockByOrderId,
     findByWarehouseAndOrder: mocks.findByWarehouseAndOrder,
     updateById: mocks.updateById,
-    updateConditionByOrderId: mocks.updateConditionByOrderId,
     updateConditionById: mocks.updateConditionById,
     markAsIssuedAtomic: mocks.markAsIssuedAtomic,
     markAsInStockAtomic: mocks.markAsInStockAtomic,
-    deleteById: mocks.deleteById,
     softDeleteInStockByWarehouseAndOrder:
       mocks.softDeleteInStockByWarehouseAndOrder,
     aggregateStockByWarehouse: mocks.aggregateStockByWarehouse,
@@ -95,15 +91,10 @@ beforeEach(() => {
   mocks.findByOrderId.mockResolvedValue(existingInventory);
   mocks.findByWarehouseAndOrder.mockResolvedValue(null);
   mocks.updateById.mockResolvedValue(existingInventory);
-  mocks.updateConditionByOrderId.mockResolvedValue(existingInventory);
   mocks.updateConditionById.mockResolvedValue(existingInventory);
   mocks.markAsIssuedAtomic.mockResolvedValue({
     ...existingInventory,
     status: "issued",
-  });
-  mocks.deleteById.mockResolvedValue({
-    ...existingInventory,
-    deletedAt: new Date(),
   });
   mocks.getWarehouseById.mockResolvedValue({ _id: warehouseId });
   mocks.getGoodsCategoryById.mockResolvedValue({ _id: goodsCategoryId });
@@ -324,13 +315,7 @@ describe("inventoryService updates", () => {
     });
   });
 
-  it("validates status and quantity before updating", async () => {
-    await expect(
-      inventoryService.updateStatus(inventoryId, "reserved"),
-    ).rejects.toMatchObject({
-      statusCode: 400,
-      message: INVENTORY_MESSAGES.INVALID_STATUS,
-    });
+  it("validates quantity before updating", async () => {
     await expect(
       inventoryService.updateQuantity(inventoryId, -1),
     ).rejects.toMatchObject({
@@ -340,32 +325,14 @@ describe("inventoryService updates", () => {
     expect(mocks.updateById).not.toHaveBeenCalled();
   });
 
-  it("updates a valid status and non-negative quantity", async () => {
-    await inventoryService.updateStatus(inventoryId, "issued");
+  it("updates a non-negative quantity", async () => {
     await inventoryService.updateQuantity(inventoryId, 0);
 
-    expect(mocks.updateById).toHaveBeenNthCalledWith(
-      1,
-      inventoryId,
-      { status: "issued" },
-      null,
-    );
-    expect(mocks.updateById).toHaveBeenNthCalledWith(
-      2,
+    expect(mocks.updateById).toHaveBeenCalledWith(
       inventoryId,
       { quantity: 0 },
       null,
     );
-  });
-
-  it("validates condition before updating by order ID", async () => {
-    await expect(
-      inventoryService.updateCondition(orderId, "excellent"),
-    ).rejects.toMatchObject({
-      statusCode: 400,
-      message: INVENTORY_MESSAGES.INVALID_CONDITION,
-    });
-    expect(mocks.updateConditionByOrderId).not.toHaveBeenCalled();
   });
 });
 
@@ -405,12 +372,6 @@ describe("inventoryService issue and delete operations", () => {
       statusCode: 409,
       message: INVENTORY_MESSAGES.CONCURRENT_UPDATE_ERROR,
     });
-  });
-
-  it("soft deletes a record only after checking it exists", async () => {
-    await inventoryService.softDelete(inventoryId);
-
-    expect(mocks.deleteById).toHaveBeenCalledWith(inventoryId, null);
   });
 
   it("returns the stock summary scoped to warehouse staff", async () => {

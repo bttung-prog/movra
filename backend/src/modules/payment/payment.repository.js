@@ -131,10 +131,6 @@ const findPendingRemittanceByOrderIds = (orderIds = [], session = null) => {
   return query;
 };
 
-const deleteById = (id, session = null) => {
-  return Payment.findByIdAndDelete(id, { session });
-};
-
 const getStats = async (filter = {}) => {
   const byMethod = await Payment.aggregate([
     { $match: filter },
@@ -173,6 +169,5 @@ export default {
   updateById,
   findTopUpByReference,
   findPendingRemittanceByOrderIds,
-  deleteById,
   getStats,
 };

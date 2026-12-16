@@ -41,7 +41,6 @@ const mocks = vi.hoisted(() => ({
   countAuditLogsByTripId: vi.fn(),
   getTripIdsByWarehouseId: vi.fn(),
   generateCode: vi.fn(),
-  notifyTripAssigned: vi.fn(),
   notifyTripFleetRequested: vi.fn(),
 }));
 
@@ -131,7 +130,6 @@ vi.mock("../../../src/modules/trip/tripAuditLog.repository.js", () => ({
 
 vi.mock("../../../src/modules/trip/tripNotification.service.js", () => ({
   default: {
-    notifyTripAssigned: mocks.notifyTripAssigned,
     notifyTripFleetRequested: mocks.notifyTripFleetRequested,
   },
 }));
@@ -141,7 +139,6 @@ vi.mock("../../../src/utils/generateCode.js", () => ({
 }));
 
 import { TRIP_MESSAGES } from "../../../src/constants/messages.js";
-import { COMMON_MESSAGES } from "../../../src/constants/messages.js";
 import { ROLES } from "../../../src/constants/roles.js";
 import tripService from "../../../src/modules/trip/trip.service.js";
 

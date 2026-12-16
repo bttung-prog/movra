@@ -123,18 +123,6 @@ const getByIds = async (goodsCategoryIds = [], session = null) => {
   return goodsCategoryRepository.findByIds(goodsCategoryIds, session);
 };
 
-const getByName = async (goodsCategoryName, session = null) => {
-  const goodsCategory = await goodsCategoryRepository.findByName(
-    goodsCategoryName.trim(),
-    { deletedAt: null },
-    session,
-  );
-
-  validateGoodsCategory(goodsCategory);
-
-  return goodsCategory;
-};
-
 const updateById = async (goodsCategoryId, updateData, session = null) => {
   const existingCategory = await getById(goodsCategoryId, true, session);
 
@@ -235,18 +223,12 @@ const restoreById = async (goodsCategoryId, session = null) => {
   return goodsCategoryRepository.restoreById(goodsCategoryId, session);
 };
 
-const countAll = async ({ filter = {}, session = null } = {}) => {
-  return goodsCategoryRepository.countAll({ filter, session });
-};
-
 export default {
   create,
   getAll,
   getById,
   getByIds,
-  getByName,
   updateById,
   deleteById,
   restoreById,
-  countAll,
 };

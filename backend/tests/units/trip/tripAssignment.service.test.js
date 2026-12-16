@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   createAssignment: vi.fn(),
   findByTripId: vi.fn(),
   countByTripId: vi.fn(),
-  findAssignmentById: vi.fn(),
   findTripById: vi.fn(),
   updateTripById: vi.fn(),
   createAuditLog: vi.fn(),
@@ -46,7 +45,6 @@ vi.mock("../../../src/modules/trip/tripAssignment.repository.js", () => ({
     create: mocks.createAssignment,
     findByTripId: mocks.findByTripId,
     countByTripId: mocks.countByTripId,
-    findById: mocks.findAssignmentById,
   },
 }));
 

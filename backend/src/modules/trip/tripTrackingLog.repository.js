@@ -39,14 +39,9 @@ const getLatestByTripId = (tripId, session = null) => {
   return query.lean();
 };
 
-const findById = (logId) => {
-  return TripTrackingLog.findById(logId).populate(TRACKING_LOG_POPULATE).lean();
-};
-
 export default {
   create,
   findByTripId,
   countByTripId,
   getLatestByTripId,
-  findById,
 };

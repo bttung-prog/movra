@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   changeVehicleStatus: vi.fn(),
   updateOdometer: vi.fn(),
   getDriverByUserId: vi.fn(),
-  tripFindActiveByVehicleId: vi.fn(),
+  tripGetActiveByVehicleId: vi.fn(),
   dispatcherGetActiveByWarehouseId: vi.fn(),
   notificationCreate: vi.fn(),
   notificationCreateMany: vi.fn(),
@@ -76,7 +76,7 @@ vi.mock("../../../src/modules/driver/driver.service.js", () => ({
 
 vi.mock("../../../src/modules/trip/trip.service.js", () => ({
   default: {
-    findActiveByVehicleId: mocks.tripFindActiveByVehicleId,
+    getActiveByVehicleId: mocks.tripGetActiveByVehicleId,
   },
 }));
 
@@ -104,11 +104,7 @@ vi.mock(
   }),
 );
 
-import { ApiError } from "../../../src/utils/ApiError.js";
-import {
-  DRIVER_MESSAGES,
-  MAINTENANCE_MESSAGES,
-} from "../../../src/constants/messages.js";
+import { MAINTENANCE_MESSAGES } from "../../../src/constants/messages.js";
 import { ROLES } from "../../../src/constants/roles.js";
 import {
   MAINTENANCE_STATUSES,
@@ -180,7 +176,7 @@ beforeEach(() => {
   mocks.getDriverByUserId.mockResolvedValue({
     _id: "driver-1",
   });
-  mocks.tripFindActiveByVehicleId.mockResolvedValue([]);
+  mocks.tripGetActiveByVehicleId.mockResolvedValue([]);
   mocks.dispatcherGetActiveByWarehouseId.mockResolvedValue([
     { _id: "dispatcher-1", userId: "user-disp-1" },
   ]);
@@ -256,7 +252,7 @@ describe("maintenanceLogService.create", () => {
   });
 
   it("rejects creating maintenance log for a vehicle currently running a trip", async () => {
-    mocks.tripFindActiveByVehicleId.mockResolvedValueOnce([
+    mocks.tripGetActiveByVehicleId.mockResolvedValueOnce([
       { _id: "trip-active-1", tripCode: "TRIP-001", status: "in_progress" },
     ]);
 
@@ -342,7 +338,7 @@ describe("maintenanceLogService.createEvent", () => {
   });
 
   it("transitions to in_progress, changes vehicle status to maintenance and warns dispatchers of planned trips", async () => {
-    mocks.tripFindActiveByVehicleId.mockResolvedValueOnce([
+    mocks.tripGetActiveByVehicleId.mockResolvedValueOnce([
       { _id: "trip-2", tripCode: "TRIP-PLANNED-1", status: "planned" },
     ]);
     mocks.createLog.mockResolvedValueOnce({
@@ -392,7 +388,7 @@ describe("maintenanceLogService.createEvent", () => {
   });
 
   it("rejects transition to in_progress if vehicle is in use or running a trip", async () => {
-    mocks.tripFindActiveByVehicleId.mockResolvedValueOnce([
+    mocks.tripGetActiveByVehicleId.mockResolvedValueOnce([
       { _id: "trip-1", tripCode: "TRIP-RUNNING-1", status: "in_progress" },
     ]);
 

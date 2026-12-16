@@ -39,9 +39,9 @@ beforeEach(() => {
   mocks.createManyNotifications.mockResolvedValue([]);
 });
 
-describe("tripNotificationService.notifyTripAssigned", () => {
+describe("tripNotificationService.notifyTripFleetAssigned", () => {
   it("notifies the assigned driver", async () => {
-    await tripNotificationService.notifyTripAssigned({
+    await tripNotificationService.notifyTripFleetAssigned({
       trip,
       driver: oldDriver,
       orderCount: 3,
@@ -131,7 +131,7 @@ describe("tripNotificationService.notifyTripOrdersUpdated", () => {
 
 describe("tripNotificationService guards", () => {
   it("does not notify the actor driver", async () => {
-    await tripNotificationService.notifyTripAssigned({
+    await tripNotificationService.notifyTripFleetAssigned({
       trip,
       driver: oldDriver,
       actor: { userId: "driver-user-1" },
@@ -144,7 +144,7 @@ describe("tripNotificationService guards", () => {
     mocks.createManyNotifications.mockRejectedValue(new Error("database down"));
 
     await expect(
-      tripNotificationService.notifyTripAssigned({
+      tripNotificationService.notifyTripFleetAssigned({
         trip,
         driver: oldDriver,
       }),

@@ -81,15 +81,6 @@ const findIdsByWarehouseId = (warehouseId) => {
   });
 };
 
-const countAccessibleOrdersByWarehouse = (orderIds = [], warehouseId) => {
-  if (!orderIds.length || !warehouseId) return 0;
-  return Order.countDocuments({
-    _id: { $in: orderIds },
-    deletedAt: null,
-    $or: [{ warehouseId }, { destinationWarehouseId: warehouseId }],
-  });
-};
-
 const countRouteMismatchesByTripId = (tripId, routeId) => {
   return Order.countDocuments({
     tripId,
@@ -358,14 +349,6 @@ const releaseCodSettlement = (orderIds, session = null) => {
   );
 };
 
-const deleteById = (orderId, session = null) => {
-  return Order.findByIdAndUpdate(
-    orderId,
-    { deletedAt: new Date() },
-    { new: true, session },
-  );
-};
-
 const bulkWrite = (operations = [], session = null) => {
   return Order.bulkWrite(operations, { session });
 };
@@ -428,7 +411,6 @@ export default {
   findAll,
   countAll,
   findIdsByWarehouseId,
-  countAccessibleOrdersByWarehouse,
   countRouteMismatchesByTripId,
   findById,
   findByCode,
@@ -447,7 +429,6 @@ export default {
   updateMany,
   claimForCodSettlement,
   releaseCodSettlement,
-  deleteById,
   bulkWrite,
   countByStatus,
   getRecentOrderTrends,

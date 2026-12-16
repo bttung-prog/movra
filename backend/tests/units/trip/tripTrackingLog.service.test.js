@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   findByTripId: vi.fn(),
   countByTripId: vi.fn(),
   getLatestByTripId: vi.fn(),
-  findById: vi.fn(),
   findTripById: vi.fn(),
   updateTripById: vi.fn(),
   createAuditLog: vi.fn(),
@@ -43,7 +42,6 @@ vi.mock("../../../src/modules/trip/tripTrackingLog.repository.js", () => ({
     findByTripId: mocks.findByTripId,
     countByTripId: mocks.countByTripId,
     getLatestByTripId: mocks.getLatestByTripId,
-    findById: mocks.findById,
   },
 }));
 

@@ -48,13 +48,6 @@ const getIdsByWarehouseId = async (warehouseId) => {
   return orderRepository.findIdsByWarehouseId(warehouseId);
 };
 
-const countAccessibleOrdersByWarehouse = async (orderIds, warehouseId) => {
-  return orderRepository.countAccessibleOrdersByWarehouse(
-    orderIds,
-    warehouseId,
-  );
-};
-
 // ==========================================
 // ORDER SERVICES
 // ==========================================
@@ -1329,7 +1322,6 @@ export default {
   getStatsByStatus,
   getRecentTrends,
   getIdsByWarehouseId,
-  countAccessibleOrdersByWarehouse,
   markOrderAsFeedbacked,
   claimForCodSettlement,
   releaseCodSettlement,

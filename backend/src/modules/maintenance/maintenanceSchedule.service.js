@@ -221,7 +221,6 @@ export default {
   getAll,
   getById,
   getByVehicleId,
-  getUpcoming: getUpcomingMaintenances,
   getUpcomingMaintenances,
   updateById,
   deleteById,

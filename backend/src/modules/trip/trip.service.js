@@ -299,11 +299,7 @@ const countActiveByDriverId = (driverId) => {
   return tripRepository.countActiveByDriverId(driverId);
 };
 
-const countActiveByVehicleId = (vehicleId, session = null) => {
-  return tripRepository.countActiveByVehicleId(vehicleId, session);
-};
-
-const findActiveByVehicleId = (vehicleId, session = null) => {
+const getActiveByVehicleId = (vehicleId, session = null) => {
   return tripRepository.findActiveByVehicleId(vehicleId, session);
 };
 
@@ -696,8 +692,7 @@ export default {
   getByCode,
   countAll,
   countActiveByDriverId,
-  countActiveByVehicleId,
-  findActiveByVehicleId,
+  getActiveByVehicleId,
   getIdsByWarehouseId,
   syncTotalOrder,
   syncTotalOrders,

@@ -47,15 +47,8 @@ const countByTripId = (tripId) => {
   return TripAssignment.countDocuments({ tripId });
 };
 
-const findById = (assignmentId) => {
-  return TripAssignment.findById(assignmentId)
-    .populate(ASSIGNMENT_POPULATE)
-    .lean();
-};
-
 export default {
   create,
   findByTripId,
   countByTripId,
-  findById,
 };

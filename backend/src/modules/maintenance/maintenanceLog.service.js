@@ -9,7 +9,6 @@ import { TRIP_STATUSES } from "../../constants/tripStatuses.js";
 import { MAINTENANCE_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";
-import { getReferenceIdString } from "../../utils/actor.util.js";
 
 import vehicleService from "../vehicle/vehicle.service.js";
 import tripService from "../trip/trip.service.js";
@@ -46,7 +45,7 @@ const handleMaintenanceInProgress = async (targetVehicleId, session) => {
     throw new ApiError(400, MAINTENANCE_MESSAGES.VEHICLE_RETIRED);
   }
 
-  const activeTrips = await tripService.findActiveByVehicleId(
+  const activeTrips = await tripService.getActiveByVehicleId(
     targetVehicleId,
     session,
   );
@@ -216,7 +215,7 @@ const create = async (
     throw new ApiError(400, MAINTENANCE_MESSAGES.VEHICLE_RETIRED);
   }
 
-  const activeTrips = await tripService.findActiveByVehicleId(vehicleId);
+  const activeTrips = await tripService.getActiveByVehicleId(vehicleId);
   const hasRunningTrip =
     vehicle.status === VEHICLE_STATUSES.IN_USE ||
     activeTrips.some((t) => t.status === TRIP_STATUSES.IN_PROGRESS);

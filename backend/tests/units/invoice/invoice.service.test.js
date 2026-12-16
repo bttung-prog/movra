@@ -20,7 +20,6 @@ const mocks = vi.hoisted(() => ({
   getCustomerById: vi.fn(),
   generateCode: vi.fn(),
   findOverdueCandidates: vi.fn(),
-  markOverdueInvoices: vi.fn(),
   createNotification: vi.fn(),
   createManyNotifications: vi.fn(),
   notifyInvoiceIssued: vi.fn(),
@@ -45,7 +44,6 @@ vi.mock("../../../src/modules/invoice/invoice.repository.js", () => ({
     updateMany: mocks.updateMany,
     getStats: mocks.getStats,
     findOverdueCandidates: mocks.findOverdueCandidates,
-    markOverdueInvoices: mocks.markOverdueInvoices,
   },
 }));
 
