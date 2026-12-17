@@ -115,20 +115,6 @@ const markAsIssuedAtomic = (orderId, warehouseId = null, session = null) => {
     .lean();
 };
 
-const deleteById = (inventoryId, session = null) => {
-  return Inventory.findOneAndUpdate(
-    { _id: inventoryId, deletedAt: null },
-    { deletedAt: new Date() },
-    {
-      new: true,
-      runValidators: true,
-      session,
-    },
-  )
-    .populate(INVENTORY_POPULATE)
-    .lean();
-};
-
 const softDeleteInStockByWarehouseAndOrder = (
   warehouseId,
   orderId,
@@ -190,20 +176,6 @@ const aggregateStockByWarehouse = (warehouseId = null, session = null) => {
   ]).session(session);
 };
 
-const updateConditionByOrderId = (orderId, condition, session = null) => {
-  return Inventory.findOneAndUpdate(
-    { orderId, deletedAt: null },
-    { condition },
-    {
-      new: true,
-      runValidators: true,
-      session,
-    },
-  )
-    .populate(INVENTORY_POPULATE)
-    .lean();
-};
-
 const updateConditionById = (inventoryId, condition, session = null) => {
   return Inventory.findOneAndUpdate(
     { _id: inventoryId, status: "in_stock", deletedAt: null },
@@ -227,11 +199,9 @@ export default {
   findInStockByOrderId,
   findByWarehouseAndOrder,
   updateById,
-  updateConditionByOrderId,
   updateConditionById,
   markAsIssuedAtomic,
   markAsInStockAtomic,
-  deleteById,
   softDeleteInStockByWarehouseAndOrder,
   aggregateStockByWarehouse,
 };

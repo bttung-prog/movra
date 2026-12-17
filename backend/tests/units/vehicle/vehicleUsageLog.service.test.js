@@ -85,8 +85,8 @@ vi.mock("../../../src/modules/trip/trip.service.js", () => ({
 }));
 
 import { VEHICLE_MESSAGES } from "../../../src/constants/messages.js";
-import { VEHICLE_STATUSES } from "../../../src/constants/vehicleStatuses.js";
-import { ROLES } from "../../../src/constants/roles.js";
+import { VEHICLE_STATUSES } from "../../../src/constants/vehicle/vehicleStatuses.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import vehicleUsageLogService from "../../../src/modules/vehicle/vehicleUsageLog.service.js";
 
 const vehicleId = "vehicle-1";

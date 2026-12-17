@@ -1,4 +1,4 @@
-import { ROLES } from "../../constants/roles.js";
+import { ROLES } from "../../constants/user/roles.js";
 import {
   ORDER_MESSAGES,
   WAREHOUSE_MESSAGES,

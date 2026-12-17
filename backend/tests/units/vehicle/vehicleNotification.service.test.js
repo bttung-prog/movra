@@ -13,7 +13,7 @@ vi.mock("../../../src/configs/logger.js", () => ({
   default: { error: mocks.loggerError },
 }));
 
-import { VEHICLE_NOTIFICATION_EVENTS } from "../../../src/constants/vehicleNotification.js";
+import { VEHICLE_NOTIFICATION_EVENTS } from "../../../src/constants/vehicle/vehicleNotification.js";
 import vehicleNotificationService from "../../../src/modules/vehicle/vehicleNotification.service.js";
 
 const vehicle = {

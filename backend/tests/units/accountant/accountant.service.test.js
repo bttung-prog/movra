@@ -32,8 +32,8 @@ vi.mock("../../../src/utils/generateCode.js", () => ({
   generateCode: mocks.generateCode,
 }));
 
-import { ROLES } from "../../../src/constants/roles.js";
-import { USER_STATUSES } from "../../../src/constants/userStatuses.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
+import { USER_STATUSES } from "../../../src/constants/user/userStatuses.js";
 import {
   ACCOUNTANT_MESSAGES,
   USER_MESSAGES,

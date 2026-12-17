@@ -3,8 +3,8 @@ import logger from "../../configs/logger.js";
 import {
   PAYMENT_NOTIFICATION_EVENTS,
   PAYMENT_NOTIFICATION_TEMPLATES,
-} from "../../constants/paymentNotification.js";
-import { PAYER_TYPES } from "../../constants/paymentMethods.js";
+} from "../../constants/payment/paymentNotification.js";
+import { PAYER_TYPES } from "../../constants/payment/paymentMethods.js";
 
 import {
   getActorUserId,

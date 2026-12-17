@@ -1,6 +1,6 @@
 import logger from "../configs/logger.js";
 
-import { IDEMPOTENCY_STATUSES } from "../constants/idempotencyStatuses.js";
+import { IDEMPOTENCY_STATUSES } from "../constants/idempotency/idempotencyStatuses.js";
 import {
   COMMON_MESSAGES,
   IDEMPOTENCY_MESSAGES,

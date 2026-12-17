@@ -3,7 +3,7 @@ import logger from "../../configs/logger.js";
 import {
   COD_SETTLEMENT_NOTIFICATION_EVENTS,
   COD_SETTLEMENT_NOTIFICATION_TEMPLATES,
-} from "../../constants/codSettlementNotification.js";
+} from "../../constants/codSettlement/codSettlementNotification.js";
 
 import { getReferenceIdString } from "../../utils/actor.util.js";
 

@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 import Invoice from "./invoice.js";
 
-import { INVOICE_STATUSES } from "../../constants/invoiceStatuses.js";
+import { INVOICE_STATUSES } from "../../constants/invoice/invoiceStatuses.js";
 
 const INVOICE_POPULATE = [
   {
@@ -161,10 +161,6 @@ const updateMany = (filter = {}, updateData = {}, session = null) => {
   return Invoice.updateMany(filter, updateData, { session });
 };
 
-const deleteById = (id, session = null) => {
-  return Invoice.findByIdAndDelete(id, { session });
-};
-
 const getStats = async (filter = {}) => {
   const result = await Invoice.aggregate([
     { $match: filter },
@@ -191,18 +187,6 @@ const findOverdueCandidates = (cutoffDate = new Date()) => {
   }).populate(INVOICE_POPULATE);
 };
 
-const markOverdueInvoices = (cutoffDate = new Date()) => {
-  return Invoice.updateMany(
-    {
-      status: {
-        $in: [INVOICE_STATUSES.ISSUED, INVOICE_STATUSES.PARTIALLY_PAID],
-      },
-      dueDate: { $lt: cutoffDate },
-    },
-    { $set: { status: INVOICE_STATUSES.OVERDUE } },
-  );
-};
-
 export default {
   create,
   findAll,
@@ -216,8 +200,6 @@ export default {
   findByOrderId,
   updateById,
   updateMany,
-  deleteById,
   getStats,
   findOverdueCandidates,
-  markOverdueInvoices,
 };

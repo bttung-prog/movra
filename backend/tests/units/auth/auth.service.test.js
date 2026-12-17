@@ -130,8 +130,8 @@ import {
   AUTH_MESSAGES,
   USER_MESSAGES,
 } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
-import { USER_STATUSES } from "../../../src/constants/userStatuses.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
+import { USER_STATUSES } from "../../../src/constants/user/userStatuses.js";
 import { ApiError } from "../../../src/utils/ApiError.js";
 import authService from "../../../src/modules/auth/auth.service.js";
 

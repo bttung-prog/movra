@@ -1,13 +1,13 @@
 import mongoose from "mongoose";
 
-import { ROLES } from "../../constants/roles.js";
-import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
-import { RECEIPT_STATUSES } from "../../constants/receiptStatuses.js";
-import { SHIPPING_MODES } from "../../constants/shippingModes.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { ORDER_STATUSES } from "../../constants/order/orderStatuses.js";
+import { RECEIPT_STATUSES } from "../../constants/receipt/receiptStatuses.js";
+import { SHIPPING_MODES } from "../../constants/pricing/shippingModes.js";
 import {
   INVENTORY_STATUSES,
   INVENTORY_CONDITIONS,
-} from "../../constants/inventoryStatuses.js";
+} from "../../constants/inventory/inventoryStatuses.js";
 import {
   RECEIPT_MESSAGES,
   WAREHOUSE_MESSAGES,

@@ -42,9 +42,9 @@ vi.mock("../../../src/modules/route/route.repository.js", () => ({
 }));
 
 import { ROUTE_MESSAGES } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
-import { ROUTE_STATUSES } from "../../../src/constants/routeStatuses.js";
-import { ROUTE_TYPES } from "../../../src/constants/routeTypes.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
+import { ROUTE_STATUSES } from "../../../src/constants/route/routeStatuses.js";
+import { ROUTE_TYPES } from "../../../src/constants/route/routeTypes.js";
 import routeService from "../../../src/modules/route/route.service.js";
 
 const warehouseA = "507f1f77bcf86cd799439011";

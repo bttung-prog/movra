@@ -1,5 +1,5 @@
-import { WAREHOUSE_STATUSES } from "../../constants/warehouseStatuses.js";
-import { INVENTORY_STATUSES } from "../../constants/inventoryStatuses.js";
+import { WAREHOUSE_STATUSES } from "../../constants/warehouse/warehouseStatuses.js";
+import { INVENTORY_STATUSES } from "../../constants/inventory/inventoryStatuses.js";
 import { WAREHOUSE_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";

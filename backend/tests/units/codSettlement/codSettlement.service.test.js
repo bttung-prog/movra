@@ -85,10 +85,10 @@ import {
   WALLET_TRANSACTION_MESSAGES,
   WAREHOUSE_MESSAGES,
 } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import codSettlementService from "../../../src/modules/codSettlement/codSettlement.service.js";
-import { SETTLEMENT_STATUSES } from "../../../src/constants/settlementStatuses.js";
-import { PAYOUT_METHODS } from "../../../src/constants/payoutMethods.js";
+import { SETTLEMENT_STATUSES } from "../../../src/constants/codSettlement/settlementStatuses.js";
+import { PAYOUT_METHODS } from "../../../src/constants/codSettlement/payoutMethods.js";
 
 const settlementId = "settlement-1";
 const orderId = "order-1";

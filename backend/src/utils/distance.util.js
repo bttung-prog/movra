@@ -9,7 +9,7 @@ import {
   ROUTING_CACHE_COORDINATE_PRECISION,
   ROUTING_CACHE_MAX_ENTRIES,
   ROUTING_PROVIDERS,
-} from "../constants/routing.js";
+} from "../constants/route/routing.js";
 
 const drivingDistanceCache = new Map();
 

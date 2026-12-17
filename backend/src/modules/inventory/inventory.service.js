@@ -1,8 +1,8 @@
-import { ROLES } from "../../constants/roles.js";
+import { ROLES } from "../../constants/user/roles.js";
 import {
   INVENTORY_STATUSES,
   INVENTORY_CONDITIONS,
-} from "../../constants/inventoryStatuses.js";
+} from "../../constants/inventory/inventoryStatuses.js";
 import {
   INVENTORY_MESSAGES,
   WAREHOUSE_MESSAGES,
@@ -226,18 +226,6 @@ const getByWarehouseAndOrder = async (
   );
 };
 
-const updateCondition = async (orderId, condition, session = null) => {
-  if (!Object.values(INVENTORY_CONDITIONS).includes(condition)) {
-    throw new ApiError(400, INVENTORY_MESSAGES.INVALID_CONDITION);
-  }
-
-  return inventoryRepository.updateConditionByOrderId(
-    orderId,
-    condition,
-    session,
-  );
-};
-
 const updateLocation = async (
   inventoryId,
   location,
@@ -270,16 +258,6 @@ const updateLocation = async (
   }
 
   return updatedInventory;
-};
-
-const updateStatus = async (inventoryId, status, session = null) => {
-  if (!Object.values(INVENTORY_STATUSES).includes(status)) {
-    throw new ApiError(400, INVENTORY_MESSAGES.INVALID_STATUS);
-  }
-
-  await getById(inventoryId, true, session);
-
-  return inventoryRepository.updateById(inventoryId, { status }, session);
 };
 
 const updateQuantity = async (inventoryId, quantity, session = null) => {
@@ -354,22 +332,6 @@ const markAsIssuedByOrderId = async (
   return updated;
 };
 
-const softDelete = async (inventoryId, session = null, currentUser = null) => {
-  await getById(inventoryId, true, session, currentUser);
-
-  return inventoryRepository.deleteById(inventoryId, session);
-};
-
-const softDeleteByOrderId = async (
-  orderId,
-  session = null,
-  currentUser = null,
-) => {
-  const inventory = await getByOrderId(orderId, session, currentUser);
-
-  return inventoryRepository.deleteById(inventory._id, session);
-};
-
 const softDeleteInStockByWarehouseAndOrder = async (
   warehouseId,
   orderId,
@@ -441,14 +403,10 @@ export default {
   getInStockByOrderId,
   getByWarehouseAndOrder,
   updateLocation,
-  updateStatus,
   updateQuantity,
-  updateCondition,
   updateConditionById,
   markAsIssuedByOrderId,
   markAsInStockAtomic,
-  softDelete,
-  softDeleteByOrderId,
   softDeleteInStockByWarehouseAndOrder,
   getSummary,
   countAll,

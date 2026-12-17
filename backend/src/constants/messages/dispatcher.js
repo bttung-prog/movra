@@ -1,0 +1,17 @@
+export const DISPATCHER_MESSAGES = {
+  CREATE_SUCCESS: "Tạo điều phối viên thành công",
+  GET_ALL_SUCCESS: "Lấy danh sách điều phối viên thành công",
+  GET_ONE_SUCCESS: "Lấy thông tin điều phối viên thành công",
+  GET_PROFILE_SUCCESS: "Lấy thông tin cá nhân điều phối viên thành công",
+  UPDATE_SUCCESS: "Cập nhật thông tin điều phối viên thành công",
+  DELETE_SUCCESS: "Xóa điều phối viên thành công",
+  RESTORE_SUCCESS: "Khôi phục điều phối viên thành công",
+  TRANSFER_WAREHOUSE_SUCCESS: "Điều chuyển kho cho điều phối viên thành công",
+  UPDATE_STATUS_SUCCESS: "Cập nhật trạng thái điều phối viên thành công",
+  GET_DASHBOARD_STATS_SUCCESS: "Lấy thống kê bảng điều khiển thành công",
+  GET_RESOURCES_SUCCESS: "Lấy danh sách tài nguyên kho thành công",
+  NOT_FOUND: "Không tìm thấy điều phối viên",
+  ALREADY_EXISTS: "Hồ sơ điều phối viên đã tồn tại cho người dùng này",
+  CODE_ALREADY_EXISTS: "Mã điều phối viên đã tồn tại. Vui lòng thử lại",
+  CODE_GEN_FAILED: "Không thể tạo mã điều phối viên duy nhất. Vui lòng thử lại",
+};

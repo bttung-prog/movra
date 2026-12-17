@@ -1,7 +1,7 @@
 import Joi from "joi";
 
-import { ROLES } from "../../constants/roles.js";
-import { USER_STATUSES } from "../../constants/userStatuses.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { USER_STATUSES } from "../../constants/user/userStatuses.js";
 
 const objectIdPattern = /^[0-9a-fA-F]{24}$/;
 

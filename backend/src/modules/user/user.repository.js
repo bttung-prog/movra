@@ -1,4 +1,4 @@
-import { USER_STATUSES } from "../../constants/userStatuses.js";
+import { USER_STATUSES } from "../../constants/user/userStatuses.js";
 
 import User from "./user.js";
 

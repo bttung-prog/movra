@@ -3,8 +3,8 @@ import logger from "../../configs/logger.js";
 import {
   FEEDBACK_NOTIFICATION_EVENTS,
   FEEDBACK_NOTIFICATION_TEMPLATES,
-} from "../../constants/feedbackNotification.js";
-import { ROLES } from "../../constants/roles.js";
+} from "../../constants/feedback/feedbackNotification.js";
+import { ROLES } from "../../constants/user/roles.js";
 
 import {
   getActorUserId,

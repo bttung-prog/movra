@@ -1,12 +1,12 @@
 import mongoose from "mongoose";
 
-import { ROLES } from "../../constants/roles.js";
-import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { ORDER_STATUSES } from "../../constants/order/orderStatuses.js";
 import {
   WALLET_TRANSACTION_TYPES,
   WALLET_TRANSACTION_DIRECTIONS,
-} from "../../constants/walletTransactionTypes.js";
-import { WALLET_TRANSACTION_STATUSES } from "../../constants/walletTransactionStatuses.js";
+} from "../../constants/wallet/walletTransactionTypes.js";
+import { WALLET_TRANSACTION_STATUSES } from "../../constants/wallet/walletTransactionStatuses.js";
 import {
   COD_SETTLEMENT_MESSAGES,
   CUSTOMER_MESSAGES,
@@ -21,8 +21,8 @@ import orderService from "../order/order.service.js";
 import customerService from "../customer/customer.service.js";
 import walletTransactionService from "../walletTransaction/walletTransaction.service.js";
 
-import { SETTLEMENT_STATUSES } from "../../constants/settlementStatuses.js";
-import { PAYOUT_METHODS } from "../../constants/payoutMethods.js";
+import { SETTLEMENT_STATUSES } from "../../constants/codSettlement/settlementStatuses.js";
+import { PAYOUT_METHODS } from "../../constants/codSettlement/payoutMethods.js";
 
 import codSettlementRepository from "./codSettlement.repository.js";
 import codSettlementNotificationService from "./codSettlementNotification.service.js";

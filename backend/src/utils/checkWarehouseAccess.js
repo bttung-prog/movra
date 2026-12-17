@@ -1,6 +1,6 @@
 import { ApiError } from "./ApiError.js";
 
-import { ROLES } from "../constants/roles.js";
+import { ROLES } from "../constants/user/roles.js";
 import { WAREHOUSE_MESSAGES } from "../constants/messages.js";
 
 const WAREHOUSE_SCOPED_ROLES = ["warehouse_staff", "dispatcher"];

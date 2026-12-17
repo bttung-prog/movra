@@ -29,7 +29,7 @@ vi.mock("../../../src/configs/logger.js", () => ({
   default: { error: mocks.loggerError },
 }));
 
-import { ORDER_STATUSES } from "../../../src/constants/orderStatuses.js";
+import { ORDER_STATUSES } from "../../../src/constants/order/orderStatuses.js";
 import orderNotificationService from "../../../src/modules/order/orderNotification.service.js";
 
 const baseOrder = {

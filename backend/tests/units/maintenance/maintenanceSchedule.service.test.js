@@ -45,12 +45,8 @@ vi.mock("../../../src/modules/driver/driver.service.js", () => ({
   default: { getByUserId: mocks.getDriverByUserId },
 }));
 
-import { ApiError } from "../../../src/utils/ApiError.js";
-import {
-  DRIVER_MESSAGES,
-  MAINTENANCE_MESSAGES,
-} from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
+import { MAINTENANCE_MESSAGES } from "../../../src/constants/messages.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import maintenanceScheduleService from "../../../src/modules/maintenance/maintenanceSchedule.service.js";
 
 const vehicleId = "507f1f77bcf86cd799439011";

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { COD_SETTLEMENT_MESSAGES } from "../../../src/constants/messages.js";
 import codSettlementValidator from "../../../src/modules/codSettlement/codSettlement.validator.js";
-import { SETTLEMENT_STATUSES } from "../../../src/constants/settlementStatuses.js";
-import { PAYOUT_METHODS } from "../../../src/constants/payoutMethods.js";
+import { SETTLEMENT_STATUSES } from "../../../src/constants/codSettlement/settlementStatuses.js";
+import { PAYOUT_METHODS } from "../../../src/constants/codSettlement/payoutMethods.js";
 
 const orderId = "507f1f77bcf86cd799439011";
 const customerId = "507f1f77bcf86cd799439012";

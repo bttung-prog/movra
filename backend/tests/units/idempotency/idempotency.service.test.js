@@ -16,7 +16,7 @@ vi.mock("../../../src/modules/idempotency/idempotency.repository.js", () => ({
   },
 }));
 
-import { IDEMPOTENCY_STATUSES } from "../../../src/constants/idempotencyStatuses.js";
+import { IDEMPOTENCY_STATUSES } from "../../../src/constants/idempotency/idempotencyStatuses.js";
 import idempotencyService from "../../../src/modules/idempotency/idempotency.service.js";
 
 beforeEach(() => {

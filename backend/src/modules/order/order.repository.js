@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
-import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
-import { TRIP_TYPES } from "../../constants/tripTypes.js";
+import { ORDER_STATUSES } from "../../constants/order/orderStatuses.js";
+import { TRIP_TYPES } from "../../constants/trip/tripTypes.js";
 import Order from "./order.js";
 
 const ORDER_POPULATE = [
@@ -78,15 +78,6 @@ const findIdsByWarehouseId = (warehouseId) => {
   return Order.distinct("_id", {
     deletedAt: null,
     warehouseId,
-  });
-};
-
-const countAccessibleOrdersByWarehouse = (orderIds = [], warehouseId) => {
-  if (!orderIds.length || !warehouseId) return 0;
-  return Order.countDocuments({
-    _id: { $in: orderIds },
-    deletedAt: null,
-    $or: [{ warehouseId }, { destinationWarehouseId: warehouseId }],
   });
 };
 
@@ -358,14 +349,6 @@ const releaseCodSettlement = (orderIds, session = null) => {
   );
 };
 
-const deleteById = (orderId, session = null) => {
-  return Order.findByIdAndUpdate(
-    orderId,
-    { deletedAt: new Date() },
-    { new: true, session },
-  );
-};
-
 const bulkWrite = (operations = [], session = null) => {
   return Order.bulkWrite(operations, { session });
 };
@@ -428,7 +411,6 @@ export default {
   findAll,
   countAll,
   findIdsByWarehouseId,
-  countAccessibleOrdersByWarehouse,
   countRouteMismatchesByTripId,
   findById,
   findByCode,
@@ -447,7 +429,6 @@ export default {
   updateMany,
   claimForCodSettlement,
   releaseCodSettlement,
-  deleteById,
   bulkWrite,
   countByStatus,
   getRecentOrderTrends,

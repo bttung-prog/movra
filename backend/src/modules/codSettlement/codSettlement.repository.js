@@ -1,4 +1,4 @@
-import { SETTLEMENT_STATUSES } from "../../constants/settlementStatuses.js";
+import { SETTLEMENT_STATUSES } from "../../constants/codSettlement/settlementStatuses.js";
 import CodSettlement from "./codSettlement.js";
 
 const SETTLEMENT_POPULATE = [

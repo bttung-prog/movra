@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-import { CREDIT_AUDIT_FIELDS } from "../../constants/creditAuditFields.js";
+import { CREDIT_AUDIT_FIELDS } from "../../constants/customer/creditAuditFields.js";
 import { CUSTOMER_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";

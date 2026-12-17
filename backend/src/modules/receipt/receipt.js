@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
-import { RECEIPT_STATUSES } from "../../constants/receiptStatuses.js";
-import { INVENTORY_CONDITIONS } from "../../constants/inventoryStatuses.js";
+import { RECEIPT_STATUSES } from "../../constants/receipt/receiptStatuses.js";
+import { INVENTORY_CONDITIONS } from "../../constants/inventory/inventoryStatuses.js";
 
 const warehouseReceiptSchema = new mongoose.Schema(
   {

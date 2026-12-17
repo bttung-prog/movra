@@ -88,9 +88,9 @@ import {
   RECEIPT_MESSAGES,
   WAREHOUSE_MESSAGES,
 } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import receiptService from "../../../src/modules/receipt/receipt.service.js";
-import { RECEIPT_STATUSES } from "../../../src/constants/receiptStatuses.js";
+import { RECEIPT_STATUSES } from "../../../src/constants/receipt/receiptStatuses.js";
 
 const receiptId = "receipt-1";
 const orderId = "order-1";

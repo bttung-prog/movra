@@ -3,7 +3,7 @@ import logger from "../../configs/logger.js";
 import {
   TRIP_NOTIFICATION_EVENTS,
   TRIP_NOTIFICATION_TEMPLATES,
-} from "../../constants/tripNotification.js";
+} from "../../constants/trip/tripNotification.js";
 
 import {
   getActorUserId,
@@ -184,25 +184,6 @@ const notifyTripFleetRequested = async ({ trip, actor = null }) => {
   return sendNotifications(notifications);
 };
 
-const notifyTripAssigned = async ({
-  trip,
-  driver,
-  actor = null,
-  orderCount = 0,
-}) => {
-  const actorUserId = normalizeId(getActorUserId(actor));
-  const notification = buildTripNotification({
-    trip,
-    driver,
-    actorUserId,
-    event: TRIP_NOTIFICATION_EVENTS.TRIP_ASSIGNED,
-    action: "assigned",
-    orderCount,
-  });
-
-  return sendNotifications([notification]);
-};
-
 const notifyTripFleetAssigned = async ({
   trip,
   driver,
@@ -332,7 +313,6 @@ const notifyTripOrdersUpdated = async ({
 
 export default {
   notifyTripFleetRequested,
-  notifyTripAssigned,
   notifyTripFleetAssigned,
   notifyTripReassigned,
   notifyTripOrdersUpdated,

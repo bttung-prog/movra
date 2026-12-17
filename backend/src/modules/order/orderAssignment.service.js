@@ -1,22 +1,22 @@
 import mongoose from "mongoose";
 
-import { ROLES } from "../../constants/roles.js";
-import { SHIPPING_MODES } from "../../constants/shippingModes.js";
-import { TRIP_TYPES } from "../../constants/tripTypes.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { SHIPPING_MODES } from "../../constants/pricing/shippingModes.js";
+import { TRIP_TYPES } from "../../constants/trip/tripTypes.js";
 import {
   ASSIGNABLE_TRIP_STATUSES,
   TRIP_STATUSES,
-} from "../../constants/tripStatuses.js";
+} from "../../constants/trip/tripStatuses.js";
 import {
   ORDER_STATUSES,
   PICKUP_ASSIGNABLE_ORDER_STATUSES,
-} from "../../constants/orderStatuses.js";
+} from "../../constants/order/orderStatuses.js";
 import {
   ORDER_MESSAGES,
   WAREHOUSE_MESSAGES,
 } from "../../constants/messages.js";
-import { CM3_PER_M3 } from "../../constants/pricingUnits.js";
-import { DIRECT_ROUTE_MATCH_TOLERANCE_KM } from "../../constants/routeMatching.js";
+import { CM3_PER_M3 } from "../../constants/pricing/pricingUnits.js";
+import { DIRECT_ROUTE_MATCH_TOLERANCE_KM } from "../../constants/route/routeMatching.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import { getActorUserId } from "../../utils/actor.util.js";

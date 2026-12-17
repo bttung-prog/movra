@@ -17,10 +17,6 @@ const countAll = (filter = {}) => {
   return Vehicle.countDocuments(filter);
 };
 
-const findIds = (filter = {}) => {
-  return Vehicle.distinct("_id", filter);
-};
-
 const findById = (vehicleId) => {
   return Vehicle.findById(vehicleId).lean();
 };
@@ -98,7 +94,6 @@ export default {
   create,
   findAll,
   countAll,
-  findIds,
   findById,
   findByPlateNumber,
   findExpiredRegistration,

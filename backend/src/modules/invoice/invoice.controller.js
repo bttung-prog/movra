@@ -1,5 +1,5 @@
 import { INVOICE_MESSAGES } from "../../constants/messages.js";
-import { INVOICE_STATUSES } from "../../constants/invoiceStatuses.js";
+import { INVOICE_STATUSES } from "../../constants/invoice/invoiceStatuses.js";
 
 import { ApiResponse } from "../../utils/ApiResponse.js";
 import { escapeRegex } from "../../utils/regexUtils.js";

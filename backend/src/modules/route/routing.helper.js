@@ -1,6 +1,6 @@
 import { ORDER_MESSAGES, PRICING_MESSAGES } from "../../constants/messages.js";
-import { ROLES } from "../../constants/roles.js";
-import { SHIPPING_MODES } from "../../constants/shippingModes.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { SHIPPING_MODES } from "../../constants/pricing/shippingModes.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import {

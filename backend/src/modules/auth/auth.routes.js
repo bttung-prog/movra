@@ -6,7 +6,7 @@ import createRateLimiter from "../../middlewares/rateLimit.middleware.js";
 import validate from "../../middlewares/validate.middleware.js";
 
 import { COMMON_MESSAGES } from "../../constants/messages.js";
-import { ROLES } from "../../constants/roles.js";
+import { ROLES } from "../../constants/user/roles.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 

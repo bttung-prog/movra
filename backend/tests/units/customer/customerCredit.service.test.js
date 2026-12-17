@@ -27,7 +27,7 @@ vi.mock("../../../src/modules/customer/customer.repository.js", () => ({
 }));
 
 import { CUSTOMER_MESSAGES } from "../../../src/constants/messages.js";
-import { PAYMENT_TERMS } from "../../../src/constants/paymentTerms.js";
+import { PAYMENT_TERMS } from "../../../src/constants/payment/paymentTerms.js";
 import customerCreditService from "../../../src/modules/customer/customerCredit.service.js";
 
 const customer = { _id: "customer-1", creditLimit: 500000 };

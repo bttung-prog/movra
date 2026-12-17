@@ -25,7 +25,7 @@ vi.mock("../../../src/configs/logger.js", () => ({
   },
 }));
 
-import { IDEMPOTENCY_STATUSES } from "../../../src/constants/idempotencyStatuses.js";
+import { IDEMPOTENCY_STATUSES } from "../../../src/constants/idempotency/idempotencyStatuses.js";
 import idempotency from "../../../src/middlewares/idempotency.middleware.js";
 
 const mockResponse = () => {

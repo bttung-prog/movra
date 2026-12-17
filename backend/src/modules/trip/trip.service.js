@@ -1,9 +1,9 @@
 import mongoose from "mongoose";
 
-import { ROLES } from "../../constants/roles.js";
-import { TRIP_TYPES } from "../../constants/tripTypes.js";
-import { TRIP_STATUSES } from "../../constants/tripStatuses.js";
-import { USER_STATUSES } from "../../constants/userStatuses.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { TRIP_TYPES } from "../../constants/trip/tripTypes.js";
+import { TRIP_STATUSES } from "../../constants/trip/tripStatuses.js";
+import { USER_STATUSES } from "../../constants/user/userStatuses.js";
 import { TRIP_MESSAGES, WAREHOUSE_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";
@@ -299,11 +299,7 @@ const countActiveByDriverId = (driverId) => {
   return tripRepository.countActiveByDriverId(driverId);
 };
 
-const countActiveByVehicleId = (vehicleId, session = null) => {
-  return tripRepository.countActiveByVehicleId(vehicleId, session);
-};
-
-const findActiveByVehicleId = (vehicleId, session = null) => {
+const getActiveByVehicleId = (vehicleId, session = null) => {
   return tripRepository.findActiveByVehicleId(vehicleId, session);
 };
 
@@ -696,8 +692,7 @@ export default {
   getByCode,
   countAll,
   countActiveByDriverId,
-  countActiveByVehicleId,
-  findActiveByVehicleId,
+  getActiveByVehicleId,
   getIdsByWarehouseId,
   syncTotalOrder,
   syncTotalOrders,

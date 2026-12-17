@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import {
   INVENTORY_STATUSES,
   INVENTORY_CONDITIONS,
-} from "../../constants/inventoryStatuses.js";
+} from "../../constants/inventory/inventoryStatuses.js";
 
 const inventorySchema = new mongoose.Schema(
   {

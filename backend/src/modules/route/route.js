@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
-import { ROUTE_STATUSES } from "../../constants/routeStatuses.js";
-import { ROUTE_TYPES } from "../../constants/routeTypes.js";
+import { ROUTE_STATUSES } from "../../constants/route/routeStatuses.js";
+import { ROUTE_TYPES } from "../../constants/route/routeTypes.js";
 
 const coordinateFields = () => ({
   latitude: { type: Number, min: -90, max: 90 },

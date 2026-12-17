@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   createAssignment: vi.fn(),
   findByTripId: vi.fn(),
   countByTripId: vi.fn(),
-  findAssignmentById: vi.fn(),
   findTripById: vi.fn(),
   updateTripById: vi.fn(),
   createAuditLog: vi.fn(),
@@ -46,7 +45,6 @@ vi.mock("../../../src/modules/trip/tripAssignment.repository.js", () => ({
     create: mocks.createAssignment,
     findByTripId: mocks.findByTripId,
     countByTripId: mocks.countByTripId,
-    findById: mocks.findAssignmentById,
   },
 }));
 
@@ -114,10 +112,10 @@ vi.mock("../../../src/modules/order/orderNotification.service.js", () => ({
 }));
 
 import { TRIP_MESSAGES } from "../../../src/constants/messages.js";
-import { TRIP_STATUSES } from "../../../src/constants/tripStatuses.js";
-import { USER_STATUSES } from "../../../src/constants/userStatuses.js";
-import { VEHICLE_STATUSES } from "../../../src/constants/vehicleStatuses.js";
-import { ROLES } from "../../../src/constants/roles.js";
+import { TRIP_STATUSES } from "../../../src/constants/trip/tripStatuses.js";
+import { USER_STATUSES } from "../../../src/constants/user/userStatuses.js";
+import { VEHICLE_STATUSES } from "../../../src/constants/vehicle/vehicleStatuses.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import tripAssignmentService from "../../../src/modules/trip/tripAssignment.service.js";
 
 const warehouseId = "507f191e810c19729de860ea";

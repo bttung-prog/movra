@@ -105,8 +105,8 @@ import {
   USER_MESSAGES,
 } from "../../../src/constants/messages.js";
 import { ApiError } from "../../../src/utils/ApiError.js";
-import { ROLES } from "../../../src/constants/roles.js";
-import { USER_STATUSES } from "../../../src/constants/userStatuses.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
+import { USER_STATUSES } from "../../../src/constants/user/userStatuses.js";
 import userService from "../../../src/modules/user/user.service.js";
 
 const userId = "user-1";

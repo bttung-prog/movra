@@ -23,7 +23,7 @@ vi.mock(
   }),
 );
 
-import { MAINTENANCE_NOTIFICATION_EVENTS } from "../../../src/constants/maintenanceNotification.js";
+import { MAINTENANCE_NOTIFICATION_EVENTS } from "../../../src/constants/maintenance/maintenanceNotification.js";
 import { buildMaintenancePhases } from "../../../src/modules/maintenance/maintenanceReminder.service.js";
 import maintenanceReminderService from "../../../src/modules/maintenance/maintenanceReminder.service.js";
 

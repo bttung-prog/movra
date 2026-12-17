@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
-import { INVOICE_STATUSES } from "../../constants/invoiceStatuses.js";
-import { PAYMENT_TERMS } from "../../constants/paymentTerms.js";
+import { INVOICE_STATUSES } from "../../constants/invoice/invoiceStatuses.js";
+import { PAYMENT_TERMS } from "../../constants/payment/paymentTerms.js";
 
 import { integerMoney } from "../../utils/integerMoneySchema.js";
 

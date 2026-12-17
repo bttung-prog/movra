@@ -29,7 +29,7 @@ vi.mock("../../../src/configs/logger.js", () => ({
   default: { error: mocks.loggerError },
 }));
 
-import { MAINTENANCE_NOTIFICATION_EVENTS } from "../../../src/constants/maintenanceNotification.js";
+import { MAINTENANCE_NOTIFICATION_EVENTS } from "../../../src/constants/maintenance/maintenanceNotification.js";
 import maintenanceNotificationService from "../../../src/modules/maintenance/maintenanceNotification.service.js";
 
 const vehicle = {

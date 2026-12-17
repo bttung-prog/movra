@@ -13,7 +13,7 @@ vi.mock("../../../src/configs/logger.js", () => ({
   default: { error: mocks.loggerError },
 }));
 
-import { ACCOUNT_NOTIFICATION_EVENTS } from "../../../src/constants/accountNotification.js";
+import { ACCOUNT_NOTIFICATION_EVENTS } from "../../../src/constants/account/accountNotification.js";
 import accountNotificationService from "../../../src/modules/user/accountNotification.service.js";
 
 beforeEach(() => {

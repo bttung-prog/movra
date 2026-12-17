@@ -18,7 +18,7 @@ vi.mock("../../../src/configs/logger.js", () => ({
   default: { error: mocks.loggerError },
 }));
 
-import { WAREHOUSE_NOTIFICATION_EVENTS } from "../../../src/constants/warehouseNotification.js";
+import { WAREHOUSE_NOTIFICATION_EVENTS } from "../../../src/constants/warehouse/warehouseNotification.js";
 import warehouseNotificationService from "../../../src/modules/warehouse/warehouseNotification.service.js";
 
 const warehouse = {

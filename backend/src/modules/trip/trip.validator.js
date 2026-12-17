@@ -1,6 +1,6 @@
 import Joi from "joi";
 
-import { TRIP_TYPES } from "../../constants/tripTypes.js";
+import { TRIP_TYPES } from "../../constants/trip/tripTypes.js";
 
 const objectIdPattern = /^[0-9a-fA-F]{24}$/;
 

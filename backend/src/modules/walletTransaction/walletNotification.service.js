@@ -3,7 +3,7 @@ import logger from "../../configs/logger.js";
 import {
   WALLET_NOTIFICATION_EVENTS,
   WALLET_NOTIFICATION_TEMPLATES,
-} from "../../constants/walletNotification.js";
+} from "../../constants/wallet/walletNotification.js";
 
 import {
   getActorUserIdString,

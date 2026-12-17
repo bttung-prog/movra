@@ -1,8 +1,8 @@
 import mongoose from "mongoose";
 
 import { USER_MESSAGES, COMMON_MESSAGES } from "../../constants/messages.js";
-import { ROLES } from "../../constants/roles.js";
-import { USER_STATUSES } from "../../constants/userStatuses.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { USER_STATUSES } from "../../constants/user/userStatuses.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import { escapeRegex } from "../../utils/regexUtils.js";

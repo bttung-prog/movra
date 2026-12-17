@@ -1,11 +1,11 @@
 import mongoose from "mongoose";
 
-import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
-import { PAYMENT_STATUSES } from "../../constants/paymentStatuses.js";
-import { SERVICE_TYPES } from "../../constants/serviceTypes.js";
-import { SHIPPING_MODES } from "../../constants/shippingModes.js";
-import { PAYMENT_TERMS } from "../../constants/paymentTerms.js";
-import { PAYMENT_METHODS } from "../../constants/paymentMethods.js";
+import { ORDER_STATUSES } from "../../constants/order/orderStatuses.js";
+import { PAYMENT_STATUSES } from "../../constants/payment/paymentStatuses.js";
+import { SERVICE_TYPES } from "../../constants/pricing/serviceTypes.js";
+import { SHIPPING_MODES } from "../../constants/pricing/shippingModes.js";
+import { PAYMENT_TERMS } from "../../constants/payment/paymentTerms.js";
+import { PAYMENT_METHODS } from "../../constants/payment/paymentMethods.js";
 import { integerMoney } from "../../utils/integerMoneySchema.js";
 
 const orderSchema = new mongoose.Schema(

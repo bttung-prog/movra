@@ -1,4 +1,4 @@
-import { PAYMENT_TERMS } from "../../constants/paymentTerms.js";
+import { PAYMENT_TERMS } from "../../constants/payment/paymentTerms.js";
 import { CUSTOMER_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";

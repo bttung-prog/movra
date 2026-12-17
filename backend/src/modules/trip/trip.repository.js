@@ -63,16 +63,6 @@ const countActiveByDriverId = (driverId) => {
   });
 };
 
-const countActiveByVehicleId = (vehicleId, session = null) => {
-  const query = Trip.countDocuments({
-    vehicleId,
-    deletedAt: null,
-    status: { $in: ["planned", "in_progress"] },
-  });
-  if (session) query.session(session);
-  return query;
-};
-
 const findActiveByVehicleId = (vehicleId, session = null) => {
   const query = Trip.find({
     vehicleId,
@@ -278,7 +268,6 @@ export default {
   findAll,
   countAll,
   countActiveByDriverId,
-  countActiveByVehicleId,
   findActiveByVehicleId,
   findIdsByWarehouseId,
   findById,
