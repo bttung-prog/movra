@@ -1,4 +1,4 @@
-import { ROUTE_TYPES } from "./routeTypes.js";
+import { ROUTE_TYPES } from "../route/routeTypes.js";
 
 export const TRIP_TYPES = {
   PICKUP: "pickup",

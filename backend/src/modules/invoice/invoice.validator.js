@@ -1,7 +1,7 @@
 import Joi from "joi";
 
-import { INVOICE_STATUSES } from "../../constants/invoiceStatuses.js";
-import { PAYMENT_TERMS } from "../../constants/paymentTerms.js";
+import { INVOICE_STATUSES } from "../../constants/invoice/invoiceStatuses.js";
+import { PAYMENT_TERMS } from "../../constants/payment/paymentTerms.js";
 
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)

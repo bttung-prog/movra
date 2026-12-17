@@ -49,8 +49,8 @@ import {
   DRIVER_MESSAGES,
   USER_MESSAGES,
 } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
-import { USER_STATUSES } from "../../../src/constants/userStatuses.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
+import { USER_STATUSES } from "../../../src/constants/user/userStatuses.js";
 import driverService from "../../../src/modules/driver/driver.service.js";
 
 const driverId = "driver-1";

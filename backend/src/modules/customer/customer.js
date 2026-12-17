@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-import { PAYMENT_TERMS } from "../../constants/paymentTerms.js";
+import { PAYMENT_TERMS } from "../../constants/payment/paymentTerms.js";
 import { integerMoney } from "../../utils/integerMoneySchema.js";
 
 const customerSchema = new mongoose.Schema(

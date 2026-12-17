@@ -1,4 +1,4 @@
-import { MAINTENANCE_STATUSES } from "../../constants/maintenanceStatuses.js";
+import { MAINTENANCE_STATUSES } from "../../constants/maintenance/maintenanceStatuses.js";
 
 import MaintenanceLog from "./maintenance_log.js";
 

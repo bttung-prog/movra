@@ -155,7 +155,7 @@ import {
   ORDER_MESSAGES,
   WAREHOUSE_MESSAGES,
 } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import orderService from "../../../src/modules/order/order.service.js";
 
 const existingOrder = {

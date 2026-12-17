@@ -1,9 +1,9 @@
-import { ROLES } from "../../constants/roles.js";
-import { ROUTE_STATUSES } from "../../constants/routeStatuses.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { ROUTE_STATUSES } from "../../constants/route/routeStatuses.js";
 import {
   TRIP_ROUTE_TYPE_BY_TRIP_TYPE,
   TRIP_WAREHOUSE_ENDPOINT_BY_TRIP_TYPE,
-} from "../../constants/tripTypes.js";
+} from "../../constants/trip/tripTypes.js";
 import { TRIP_MESSAGES, WAREHOUSE_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";

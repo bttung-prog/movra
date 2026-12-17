@@ -1,6 +1,6 @@
 import Joi from "joi";
 
-import { FAILURE_REASON_TYPES } from "../../constants/failureReasonTypes.js";
+import { FAILURE_REASON_TYPES } from "../../constants/failureReason/failureReasonTypes.js";
 
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)

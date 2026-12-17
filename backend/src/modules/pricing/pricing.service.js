@@ -5,10 +5,10 @@ import {
 import {
   DEFAULT_RATE,
   DEFAULT_RATES_BY_SERVICE_TYPE,
-} from "../../constants/defaultShippingRate.js";
-import { SHIPPING_MODES } from "../../constants/shippingModes.js";
-import { KG_PER_TON } from "../../constants/pricingUnits.js";
-import { SERVICE_TYPES } from "../../constants/serviceTypes.js";
+} from "../../constants/pricing/defaultShippingRate.js";
+import { SHIPPING_MODES } from "../../constants/pricing/shippingModes.js";
+import { KG_PER_TON } from "../../constants/pricing/pricingUnits.js";
+import { SERVICE_TYPES } from "../../constants/pricing/serviceTypes.js";
 
 import { hasValidCoordinates } from "../../utils/distance.util.js";
 import { applyContractDiscount } from "../../utils/discount.util.js";

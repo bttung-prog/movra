@@ -1,7 +1,7 @@
 import Joi from "joi";
 
-import { ROUTE_STATUSES } from "../../constants/routeStatuses.js";
-import { ROUTE_TYPES } from "../../constants/routeTypes.js";
+import { ROUTE_STATUSES } from "../../constants/route/routeStatuses.js";
+import { ROUTE_TYPES } from "../../constants/route/routeTypes.js";
 
 const objectIdPattern = /^[0-9a-fA-F]{24}$/;
 const COORDINATE_KEY_PRECISION = 4;

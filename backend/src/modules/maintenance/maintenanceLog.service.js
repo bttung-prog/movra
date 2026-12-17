@@ -3,9 +3,9 @@ import mongoose from "mongoose";
 import {
   MAINTENANCE_STATUSES,
   MAINTENANCE_STATUS_TRANSITIONS,
-} from "../../constants/maintenanceStatuses.js";
-import { VEHICLE_STATUSES } from "../../constants/vehicleStatuses.js";
-import { TRIP_STATUSES } from "../../constants/tripStatuses.js";
+} from "../../constants/maintenance/maintenanceStatuses.js";
+import { VEHICLE_STATUSES } from "../../constants/vehicle/vehicleStatuses.js";
+import { TRIP_STATUSES } from "../../constants/trip/tripStatuses.js";
 import { MAINTENANCE_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";

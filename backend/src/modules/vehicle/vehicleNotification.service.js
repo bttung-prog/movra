@@ -3,7 +3,7 @@ import logger from "../../configs/logger.js";
 import {
   VEHICLE_NOTIFICATION_EVENTS,
   VEHICLE_NOTIFICATION_TEMPLATES,
-} from "../../constants/vehicleNotification.js";
+} from "../../constants/vehicle/vehicleNotification.js";
 
 import { getReferenceIdString } from "../../utils/actor.util.js";
 

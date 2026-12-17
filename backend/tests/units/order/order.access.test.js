@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ROLES } from "../../../src/constants/roles.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import {
   ORDER_MESSAGES,
   WAREHOUSE_MESSAGES,

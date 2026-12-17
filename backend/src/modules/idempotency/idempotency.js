@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-import { IDEMPOTENCY_STATUSES } from "../../constants/idempotencyStatuses.js";
+import { IDEMPOTENCY_STATUSES } from "../../constants/idempotency/idempotencyStatuses.js";
 
 const idempotencySchema = new mongoose.Schema(
   {

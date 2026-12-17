@@ -1,26 +1,26 @@
 import mongoose from "mongoose";
 
-import { PAYMENT_METHODS } from "../../constants/paymentMethods.js";
+import { PAYMENT_METHODS } from "../../constants/payment/paymentMethods.js";
 import {
   WALLET_TRANSACTION_TYPES,
   WALLET_TRANSACTION_DIRECTIONS,
-} from "../../constants/walletTransactionTypes.js";
-import { WALLET_TRANSACTION_STATUSES } from "../../constants/walletTransactionStatuses.js";
-import { ROLES } from "../../constants/roles.js";
-import { TRIP_TYPES } from "../../constants/tripTypes.js";
+} from "../../constants/wallet/walletTransactionTypes.js";
+import { WALLET_TRANSACTION_STATUSES } from "../../constants/wallet/walletTransactionStatuses.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { TRIP_TYPES } from "../../constants/trip/tripTypes.js";
 import {
   CANCELLABLE_ORDER_STATUSES,
   ORDER_STATUSES,
   SETTLEMENT_SENSITIVE_ORDER_FIELDS,
-} from "../../constants/orderStatuses.js";
+} from "../../constants/order/orderStatuses.js";
 import {
   ORDER_MESSAGES,
   WAREHOUSE_MESSAGES,
 } from "../../constants/messages.js";
-import { SERVICE_TYPES } from "../../constants/serviceTypes.js";
-import { SHIPPING_MODES } from "../../constants/shippingModes.js";
-import { PAYMENT_STATUSES } from "../../constants/paymentStatuses.js";
-import { PAYMENT_TERMS } from "../../constants/paymentTerms.js";
+import { SERVICE_TYPES } from "../../constants/pricing/serviceTypes.js";
+import { SHIPPING_MODES } from "../../constants/pricing/shippingModes.js";
+import { PAYMENT_STATUSES } from "../../constants/payment/paymentStatuses.js";
+import { PAYMENT_TERMS } from "../../constants/payment/paymentTerms.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import { generateCode } from "../../utils/generateCode.js";

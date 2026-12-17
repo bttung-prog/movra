@@ -3,8 +3,8 @@ import logger from "../../configs/logger.js";
 import {
   MAINTENANCE_NOTIFICATION_EVENTS,
   MAINTENANCE_NOTIFICATION_TEMPLATES,
-} from "../../constants/maintenanceNotification.js";
-import { VEHICLE_STATUSES } from "../../constants/vehicleStatuses.js";
+} from "../../constants/maintenance/maintenanceNotification.js";
+import { VEHICLE_STATUSES } from "../../constants/vehicle/vehicleStatuses.js";
 
 import {
   getActorUserIdString,

@@ -1,8 +1,8 @@
-import { ROLES } from "../../constants/roles.js";
+import { ROLES } from "../../constants/user/roles.js";
 import {
   INVENTORY_STATUSES,
   INVENTORY_CONDITIONS,
-} from "../../constants/inventoryStatuses.js";
+} from "../../constants/inventory/inventoryStatuses.js";
 import {
   INVENTORY_MESSAGES,
   WAREHOUSE_MESSAGES,

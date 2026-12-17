@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
-import { SETTLEMENT_STATUSES } from "../../constants/settlementStatuses.js";
-import { PAYOUT_METHODS } from "../../constants/payoutMethods.js";
+import { SETTLEMENT_STATUSES } from "../../constants/codSettlement/settlementStatuses.js";
+import { PAYOUT_METHODS } from "../../constants/codSettlement/payoutMethods.js";
 import { integerMoney } from "../../utils/integerMoneySchema.js";
 
 const codSettlementSchema = new mongoose.Schema(

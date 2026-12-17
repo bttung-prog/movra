@@ -2,15 +2,15 @@ import mongoose from "mongoose";
 
 import logger from "../../configs/logger.js";
 
-import { PAYMENT_STATUSES } from "../../constants/paymentStatuses.js";
+import { PAYMENT_STATUSES } from "../../constants/payment/paymentStatuses.js";
 import {
   PAYMENT_METHODS,
   PAYER_TYPES,
-} from "../../constants/paymentMethods.js";
-import { PAYMENT_PURPOSES } from "../../constants/paymentPurposes.js";
-import { INVOICE_STATUSES } from "../../constants/invoiceStatuses.js";
-import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
-import { ROLES } from "../../constants/roles.js";
+} from "../../constants/payment/paymentMethods.js";
+import { PAYMENT_PURPOSES } from "../../constants/payment/paymentPurposes.js";
+import { INVOICE_STATUSES } from "../../constants/invoice/invoiceStatuses.js";
+import { ORDER_STATUSES } from "../../constants/order/orderStatuses.js";
+import { ROLES } from "../../constants/user/roles.js";
 import {
   PAYMENT_MESSAGES,
   INVOICE_MESSAGES,
@@ -19,8 +19,8 @@ import {
 import {
   WALLET_TRANSACTION_TYPES,
   WALLET_TRANSACTION_DIRECTIONS,
-} from "../../constants/walletTransactionTypes.js";
-import { WALLET_TRANSACTION_STATUSES } from "../../constants/walletTransactionStatuses.js";
+} from "../../constants/wallet/walletTransactionTypes.js";
+import { WALLET_TRANSACTION_STATUSES } from "../../constants/wallet/walletTransactionStatuses.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import { getActorUserId } from "../../utils/actor.util.js";

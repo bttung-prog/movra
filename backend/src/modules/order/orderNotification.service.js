@@ -1,13 +1,13 @@
 import logger from "../../configs/logger.js";
 
-import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
+import { ORDER_STATUSES } from "../../constants/order/orderStatuses.js";
 import {
   CUSTOMER_FACING_ORDER_STATUSES,
   DISPATCHER_ORDER_STATUSES,
   ORDER_NOTIFICATION_EVENTS,
   ORDER_STATUS_NOTIFICATION_TEMPLATES,
-} from "../../constants/orderNotification.js";
-import { TRIP_TYPES } from "../../constants/tripTypes.js";
+} from "../../constants/order/orderNotification.js";
+import { TRIP_TYPES } from "../../constants/trip/tripTypes.js";
 
 import {
   getActorUserId,

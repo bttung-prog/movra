@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-import { SERVICE_TYPES } from "../../constants/serviceTypes.js";
+import { SERVICE_TYPES } from "../../constants/pricing/serviceTypes.js";
 
 const categorySurchargeSchema = new mongoose.Schema(
   {

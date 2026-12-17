@@ -105,12 +105,12 @@ vi.mock(
 );
 
 import { MAINTENANCE_MESSAGES } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import {
   MAINTENANCE_STATUSES,
   MAINTENANCE_TYPES,
-} from "../../../src/constants/maintenanceStatuses.js";
-import { VEHICLE_STATUSES } from "../../../src/constants/vehicleStatuses.js";
+} from "../../../src/constants/maintenance/maintenanceStatuses.js";
+import { VEHICLE_STATUSES } from "../../../src/constants/vehicle/vehicleStatuses.js";
 import maintenanceLogService from "../../../src/modules/maintenance/maintenanceLog.service.js";
 
 const vehicleId = "507f1f77bcf86cd799439011";

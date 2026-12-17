@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
-import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
-import { TRIP_TYPES } from "../../constants/tripTypes.js";
+import { ORDER_STATUSES } from "../../constants/order/orderStatuses.js";
+import { TRIP_TYPES } from "../../constants/trip/tripTypes.js";
 import Order from "./order.js";
 
 const ORDER_POPULATE = [

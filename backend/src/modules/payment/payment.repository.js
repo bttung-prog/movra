@@ -1,6 +1,6 @@
-import { PAYMENT_PURPOSES } from "../../constants/paymentPurposes.js";
-import { PAYMENT_STATUSES } from "../../constants/paymentStatuses.js";
-import { PAYER_TYPES } from "../../constants/paymentMethods.js";
+import { PAYMENT_PURPOSES } from "../../constants/payment/paymentPurposes.js";
+import { PAYMENT_STATUSES } from "../../constants/payment/paymentStatuses.js";
+import { PAYER_TYPES } from "../../constants/payment/paymentMethods.js";
 
 import Payment from "./payment.js";
 

@@ -4,10 +4,10 @@ import {
   MAX_OTP_ATTEMPTS,
   OTP_EXPIRY_MS,
   OTP_RESEND_COOLDOWN_MS,
-} from "../../constants/auth.js";
-import { USER_STATUSES } from "../../constants/userStatuses.js";
-import { WAREHOUSE_STATUSES } from "../../constants/warehouseStatuses.js";
-import { ROLES } from "../../constants/roles.js";
+} from "../../constants/auth/auth.js";
+import { USER_STATUSES } from "../../constants/user/userStatuses.js";
+import { WAREHOUSE_STATUSES } from "../../constants/warehouse/warehouseStatuses.js";
+import { ROLES } from "../../constants/user/roles.js";
 import { AUTH_MESSAGES, USER_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";

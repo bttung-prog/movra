@@ -3,7 +3,7 @@ import logger from "../../configs/logger.js";
 import {
   INVOICE_NOTIFICATION_EVENTS,
   INVOICE_NOTIFICATION_TEMPLATES,
-} from "../../constants/invoiceNotification.js";
+} from "../../constants/invoice/invoiceNotification.js";
 
 import {
   getActorUserId,

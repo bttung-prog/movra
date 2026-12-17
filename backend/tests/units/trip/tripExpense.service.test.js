@@ -50,7 +50,7 @@ vi.mock("../../../src/modules/user/user.service.js", () => ({
   },
 }));
 
-import { ROLES } from "../../../src/constants/roles.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import {
   COMMON_MESSAGES,
   TRIP_MESSAGES,

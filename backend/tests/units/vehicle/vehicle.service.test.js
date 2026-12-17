@@ -43,7 +43,7 @@ vi.mock("../../../src/modules/driver/driver.service.js", () => ({
 
 import { ApiError } from "../../../src/utils/ApiError.js";
 import { VEHICLE_MESSAGES } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import vehicleService from "../../../src/modules/vehicle/vehicle.service.js";
 
 const vehicleId = "vehicle-1";

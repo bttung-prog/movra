@@ -74,7 +74,7 @@ vi.mock(
 );
 
 import { FEEDBACK_MESSAGES } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import feedbackService from "../../../src/modules/feedback/feedback.service.js";
 
 const customerId = "507f1f77bcf86cd799439011";

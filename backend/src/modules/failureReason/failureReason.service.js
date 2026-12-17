@@ -1,9 +1,9 @@
 import mongoose from "mongoose";
 
-import { ROLES } from "../../constants/roles.js";
+import { ROLES } from "../../constants/user/roles.js";
 import { FAILURE_REASON_MESSAGES } from "../../constants/messages.js";
-import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
-import { TRIP_TYPES } from "../../constants/tripTypes.js";
+import { ORDER_STATUSES } from "../../constants/order/orderStatuses.js";
+import { TRIP_TYPES } from "../../constants/trip/tripTypes.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 

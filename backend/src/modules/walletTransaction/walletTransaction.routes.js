@@ -4,7 +4,7 @@ import authorize from "../../middlewares/authorize.middleware.js";
 import validate from "../../middlewares/validate.middleware.js";
 import idempotency from "../../middlewares/idempotency.middleware.js";
 
-import { ROLES } from "../../constants/roles.js";
+import { ROLES } from "../../constants/user/roles.js";
 
 import walletTransactionValidator from "./walletTransaction.validator.js";
 import walletTransactionController from "./walletTransaction.controller.js";

@@ -51,9 +51,9 @@ vi.mock("../../../src/modules/customer/customer.service.js", () => ({
   default: { getById: mocks.getCustomerById },
 }));
 
-import { DEFAULT_RATES_BY_SERVICE_TYPE } from "../../../src/constants/defaultShippingRate.js";
+import { DEFAULT_RATES_BY_SERVICE_TYPE } from "../../../src/constants/pricing/defaultShippingRate.js";
 import { GOODS_CATEGORY_MESSAGES } from "../../../src/constants/messages.js";
-import { SERVICE_TYPES } from "../../../src/constants/serviceTypes.js";
+import { SERVICE_TYPES } from "../../../src/constants/pricing/serviceTypes.js";
 
 import pricingService from "../../../src/modules/pricing/pricing.service.js";
 import routeService from "../../../src/modules/route/route.service.js";

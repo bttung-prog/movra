@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PAYMENT_METHODS } from "../../../src/constants/paymentMethods.js";
+import { PAYMENT_METHODS } from "../../../src/constants/payment/paymentMethods.js";
 import Order from "../../../src/modules/order/order.js";
 
 const buildOrder = (overrides = {}) => ({

@@ -52,7 +52,7 @@ vi.mock("../../../src/modules/user/user.service.js", () => ({
 }));
 
 import { CUSTOMER_MESSAGES } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import customerService from "../../../src/modules/customer/customer.service.js";
 import { escapeRegex } from "../../../src/utils/regexUtils.js";
 

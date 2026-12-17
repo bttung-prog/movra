@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ORDER_STATUSES } from "../../../src/constants/orderStatuses.js";
+import { ORDER_STATUSES } from "../../../src/constants/order/orderStatuses.js";
 import { ORDER_MESSAGES } from "../../../src/constants/messages.js";
-import { TRIP_TYPES } from "../../../src/constants/tripTypes.js";
-import { TRIP_STATUSES } from "../../../src/constants/tripStatuses.js";
+import { TRIP_TYPES } from "../../../src/constants/trip/tripTypes.js";
+import { TRIP_STATUSES } from "../../../src/constants/trip/tripStatuses.js";
 
 const session = {
   startTransaction: vi.fn(),

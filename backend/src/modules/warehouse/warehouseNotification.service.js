@@ -3,7 +3,7 @@ import logger from "../../configs/logger.js";
 import {
   WAREHOUSE_NOTIFICATION_EVENTS,
   WAREHOUSE_NOTIFICATION_TEMPLATES,
-} from "../../constants/warehouseNotification.js";
+} from "../../constants/warehouse/warehouseNotification.js";
 
 import {
   getActorUserIdString,

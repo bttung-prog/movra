@@ -1,7 +1,7 @@
 import Joi from "joi";
 
-import { SERVICE_TYPES } from "../../constants/serviceTypes.js";
-import { SHIPPING_MODES } from "../../constants/shippingModes.js";
+import { SERVICE_TYPES } from "../../constants/pricing/serviceTypes.js";
+import { SHIPPING_MODES } from "../../constants/pricing/shippingModes.js";
 
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)

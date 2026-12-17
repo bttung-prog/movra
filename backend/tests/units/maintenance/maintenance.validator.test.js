@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAINTENANCE_STATUSES,
   MAINTENANCE_TYPES,
-} from "../../../src/constants/maintenanceStatuses.js";
+} from "../../../src/constants/maintenance/maintenanceStatuses.js";
 import maintenanceValidator from "../../../src/modules/maintenance/maintenance.validator.js";
 
 const vehicleId = "507f1f77bcf86cd799439011";

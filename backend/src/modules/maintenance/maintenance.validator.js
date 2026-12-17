@@ -2,7 +2,7 @@ import Joi from "joi";
 import {
   MAINTENANCE_TYPES,
   MAINTENANCE_STATUSES,
-} from "../../constants/maintenanceStatuses.js";
+} from "../../constants/maintenance/maintenanceStatuses.js";
 
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)

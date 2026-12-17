@@ -1,5 +1,5 @@
 import { COMMON_MESSAGES } from "../constants/messages.js";
-import { JOI_VI_MESSAGES } from "../constants/joiMessages.js";
+import { JOI_VI_MESSAGES } from "../constants/common/joiMessages.js";
 
 import { ApiError } from "../utils/ApiError.js";
 

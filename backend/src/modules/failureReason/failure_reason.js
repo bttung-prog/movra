@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-import { FAILURE_REASON_TYPES } from "../../constants/failureReasonTypes.js";
+import { FAILURE_REASON_TYPES } from "../../constants/failureReason/failureReasonTypes.js";
 
 const failureReasonSchema = new mongoose.Schema(
   {

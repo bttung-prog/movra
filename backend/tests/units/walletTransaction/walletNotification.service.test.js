@@ -18,7 +18,7 @@ vi.mock("../../../src/configs/logger.js", () => ({
   default: { error: mocks.loggerError },
 }));
 
-import { WALLET_NOTIFICATION_EVENTS } from "../../../src/constants/walletNotification.js";
+import { WALLET_NOTIFICATION_EVENTS } from "../../../src/constants/wallet/walletNotification.js";
 import walletNotificationService from "../../../src/modules/walletTransaction/walletNotification.service.js";
 
 const customer = {

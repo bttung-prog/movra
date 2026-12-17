@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 import { VEHICLE_MESSAGES } from "../../constants/messages.js";
-import { VEHICLE_STATUSES } from "../../constants/vehicleStatuses.js";
+import { VEHICLE_STATUSES } from "../../constants/vehicle/vehicleStatuses.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 

@@ -3,7 +3,7 @@ import logger from "../../configs/logger.js";
 import {
   TRIP_NOTIFICATION_EVENTS,
   TRIP_NOTIFICATION_TEMPLATES,
-} from "../../constants/tripNotification.js";
+} from "../../constants/trip/tripNotification.js";
 
 import {
   getActorUserId,

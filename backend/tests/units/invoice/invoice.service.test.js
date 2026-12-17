@@ -83,8 +83,8 @@ import {
   INVOICE_MESSAGES,
   ORDER_MESSAGES,
 } from "../../../src/constants/messages.js";
-import { INVOICE_STATUSES } from "../../../src/constants/invoiceStatuses.js";
-import { ROLES } from "../../../src/constants/roles.js";
+import { INVOICE_STATUSES } from "../../../src/constants/invoice/invoiceStatuses.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import invoiceService from "../../../src/modules/invoice/invoice.service.js";
 
 const invoiceId = "invoice-1";

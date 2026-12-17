@@ -139,7 +139,7 @@ vi.mock("../../../src/utils/generateCode.js", () => ({
 }));
 
 import { TRIP_MESSAGES } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import tripService from "../../../src/modules/trip/trip.service.js";
 
 const warehouseId = "warehouse-1";

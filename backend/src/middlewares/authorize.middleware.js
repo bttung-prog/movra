@@ -1,7 +1,7 @@
 import { COMMON_MESSAGES } from "../constants/messages.js";
-import { USER_STATUSES } from "../constants/userStatuses.js";
-import { WAREHOUSE_STATUSES } from "../constants/warehouseStatuses.js";
-import { ROLES } from "../constants/roles.js";
+import { USER_STATUSES } from "../constants/user/userStatuses.js";
+import { WAREHOUSE_STATUSES } from "../constants/warehouse/warehouseStatuses.js";
+import { ROLES } from "../constants/user/roles.js";
 
 import { ApiError } from "../utils/ApiError.js";
 

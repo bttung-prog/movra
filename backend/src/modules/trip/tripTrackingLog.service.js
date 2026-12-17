@@ -1,13 +1,13 @@
 import mongoose from "mongoose";
 
-import { ROLES } from "../../constants/roles.js";
+import { ROLES } from "../../constants/user/roles.js";
 import {
   TRIP_STATUSES,
   TRACKING_STATUSES,
   TRIP_TRACKING_TRANSITIONS,
-} from "../../constants/tripStatuses.js";
-import { VEHICLE_STATUSES } from "../../constants/vehicleStatuses.js";
-import { USER_STATUSES } from "../../constants/userStatuses.js";
+} from "../../constants/trip/tripStatuses.js";
+import { VEHICLE_STATUSES } from "../../constants/vehicle/vehicleStatuses.js";
+import { USER_STATUSES } from "../../constants/user/userStatuses.js";
 import { TRIP_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";

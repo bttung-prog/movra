@@ -3,7 +3,7 @@ import express from "express";
 import authorize from "../../middlewares/authorize.middleware.js";
 import validate from "../../middlewares/validate.middleware.js";
 
-import { ROLES } from "../../constants/roles.js";
+import { ROLES } from "../../constants/user/roles.js";
 
 import receiptValidator from "./receipt.validator.js";
 import receiptController from "./receipt.controller.js";

@@ -3,8 +3,8 @@ import mongoose from "mongoose";
 import {
   WALLET_TRANSACTION_TYPES,
   WALLET_TRANSACTION_DIRECTIONS,
-} from "../../constants/walletTransactionTypes.js";
-import { WALLET_TRANSACTION_STATUSES } from "../../constants/walletTransactionStatuses.js";
+} from "../../constants/wallet/walletTransactionTypes.js";
+import { WALLET_TRANSACTION_STATUSES } from "../../constants/wallet/walletTransactionStatuses.js";
 
 import { integerMoney } from "../../utils/integerMoneySchema.js";
 

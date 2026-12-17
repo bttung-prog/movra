@@ -1,6 +1,6 @@
 import crypto from "crypto";
 
-import { IDEMPOTENCY_STATUSES } from "../../constants/idempotencyStatuses.js";
+import { IDEMPOTENCY_STATUSES } from "../../constants/idempotency/idempotencyStatuses.js";
 
 import idempotencyRepository from "./idempotency.repository.js";
 

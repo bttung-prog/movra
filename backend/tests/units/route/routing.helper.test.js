@@ -30,7 +30,7 @@ vi.mock("../../../src/modules/route/route.service.js", () => ({
   },
 }));
 
-import { SHIPPING_MODES } from "../../../src/constants/shippingModes.js";
+import { SHIPPING_MODES } from "../../../src/constants/pricing/shippingModes.js";
 import routingHelper from "../../../src/modules/route/routing.helper.js";
 
 const PICKUP = { latitude: 10.7769, longitude: 106.7009 };

@@ -1,10 +1,10 @@
 import logger from "../../configs/logger.js";
 
-import { INVOICE_STATUSES } from "../../constants/invoiceStatuses.js";
-import { PAYMENT_TERMS } from "../../constants/paymentTerms.js";
-import { ROLES } from "../../constants/roles.js";
-import { DEFAULT_VAT_RATE } from "../../constants/vat.js";
-import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
+import { INVOICE_STATUSES } from "../../constants/invoice/invoiceStatuses.js";
+import { PAYMENT_TERMS } from "../../constants/payment/paymentTerms.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { DEFAULT_VAT_RATE } from "../../constants/pricing/vat.js";
+import { ORDER_STATUSES } from "../../constants/order/orderStatuses.js";
 import { INVOICE_MESSAGES, ORDER_MESSAGES } from "../../constants/messages.js";
 
 import { ApiError } from "../../utils/ApiError.js";

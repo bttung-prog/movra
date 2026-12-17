@@ -45,8 +45,8 @@ import {
   STAFF_MESSAGES,
   USER_MESSAGES,
 } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
-import { USER_STATUSES } from "../../../src/constants/userStatuses.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
+import { USER_STATUSES } from "../../../src/constants/user/userStatuses.js";
 import staffService from "../../../src/modules/staff/staff.service.js";
 
 const userId = "507f1f77bcf86cd799439011";

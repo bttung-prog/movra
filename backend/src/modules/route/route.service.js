@@ -1,6 +1,6 @@
-import { ROLES } from "../../constants/roles.js";
-import { ROUTE_STATUSES } from "../../constants/routeStatuses.js";
-import { ROUTE_TYPES } from "../../constants/routeTypes.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { ROUTE_STATUSES } from "../../constants/route/routeStatuses.js";
+import { ROUTE_TYPES } from "../../constants/route/routeTypes.js";
 import {
   ROUTE_MESSAGES,
   WAREHOUSE_MESSAGES,

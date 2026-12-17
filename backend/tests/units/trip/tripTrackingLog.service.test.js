@@ -100,7 +100,7 @@ vi.mock("../../../src/modules/order/orderAssignment.service.js", () => ({
   },
 }));
 
-import { ROLES } from "../../../src/constants/roles.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
 import { TRIP_MESSAGES } from "../../../src/constants/messages.js";
 import tripTrackingLogService from "../../../src/modules/trip/tripTrackingLog.service.js";
 

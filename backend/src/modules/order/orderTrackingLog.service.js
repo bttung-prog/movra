@@ -3,10 +3,10 @@ import mongoose from "mongoose";
 import {
   ORDER_STATUSES,
   TRACKING_STATUS_TRANSITIONS,
-} from "../../constants/orderStatuses.js";
+} from "../../constants/order/orderStatuses.js";
 import { ORDER_MESSAGES } from "../../constants/messages.js";
-import { TRIP_TYPES } from "../../constants/tripTypes.js";
-import { TRIP_STATUSES } from "../../constants/tripStatuses.js";
+import { TRIP_TYPES } from "../../constants/trip/tripTypes.js";
+import { TRIP_STATUSES } from "../../constants/trip/tripStatuses.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 

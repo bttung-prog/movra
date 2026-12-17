@@ -1,6 +1,6 @@
 import Joi from "joi";
-import { SETTLEMENT_STATUSES } from "../../constants/settlementStatuses.js";
-import { PAYOUT_METHODS } from "../../constants/payoutMethods.js";
+import { SETTLEMENT_STATUSES } from "../../constants/codSettlement/settlementStatuses.js";
+import { PAYOUT_METHODS } from "../../constants/codSettlement/payoutMethods.js";
 import { COD_SETTLEMENT_MESSAGES } from "../../constants/messages.js";
 import { toEndOfDay } from "../../utils/dateUtils.js";
 

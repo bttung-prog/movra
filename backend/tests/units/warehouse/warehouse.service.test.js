@@ -43,8 +43,8 @@ vi.mock("../../../src/modules/staff/staff.service.js", () => ({
 }));
 
 import { WAREHOUSE_MESSAGES } from "../../../src/constants/messages.js";
-import { ROLES } from "../../../src/constants/roles.js";
-import { WAREHOUSE_STATUSES } from "../../../src/constants/warehouseStatuses.js";
+import { ROLES } from "../../../src/constants/user/roles.js";
+import { WAREHOUSE_STATUSES } from "../../../src/constants/warehouse/warehouseStatuses.js";
 import warehouseService from "../../../src/modules/warehouse/warehouse.service.js";
 
 const warehouseId = "warehouse-1";

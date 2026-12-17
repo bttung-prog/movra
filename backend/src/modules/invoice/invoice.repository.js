@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 import Invoice from "./invoice.js";
 
-import { INVOICE_STATUSES } from "../../constants/invoiceStatuses.js";
+import { INVOICE_STATUSES } from "../../constants/invoice/invoiceStatuses.js";
 
 const INVOICE_POPULATE = [
   {

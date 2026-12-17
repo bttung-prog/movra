@@ -4,7 +4,7 @@ import authorize from "../../middlewares/authorize.middleware.js";
 import validate from "../../middlewares/validate.middleware.js";
 import idempotency from "../../middlewares/idempotency.middleware.js";
 
-import { ROLES } from "../../constants/roles.js";
+import { ROLES } from "../../constants/user/roles.js";
 
 import invoiceValidator from "./invoice.validator.js";
 import invoiceController from "./invoice.controller.js";

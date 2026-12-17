@@ -40,7 +40,7 @@ vi.mock("../../../src/modules/order/order.service.js", () => ({
 }));
 
 import { GOODS_CATEGORY_MESSAGES } from "../../../src/constants/messages.js";
-import { INVENTORY_STATUSES } from "../../../src/constants/inventoryStatuses.js";
+import { INVENTORY_STATUSES } from "../../../src/constants/inventory/inventoryStatuses.js";
 import goodsCategoryService from "../../../src/modules/goodsCategory/goodsCategory.service.js";
 
 const categoryId = "category-1";

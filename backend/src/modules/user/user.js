@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
-import { ROLES } from "../../constants/roles.js";
-import { USER_STATUSES } from "../../constants/userStatuses.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { USER_STATUSES } from "../../constants/user/userStatuses.js";
 
 const userSchema = new mongoose.Schema(
   {

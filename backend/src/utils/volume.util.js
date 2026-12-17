@@ -1,4 +1,4 @@
-import { VOLUMETRIC_WEIGHT_DIVISOR_CM3 } from "../constants/pricingUnits.js";
+import { VOLUMETRIC_WEIGHT_DIVISOR_CM3 } from "../constants/pricing/pricingUnits.js";
 
 /**
  * Calculates package volume in cubic centimetres from centimetre dimensions.

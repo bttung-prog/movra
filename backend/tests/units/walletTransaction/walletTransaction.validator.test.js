@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { PAYMENT_METHODS } from "../../../src/constants/paymentMethods.js";
-import { WALLET_TRANSACTION_STATUSES } from "../../../src/constants/walletTransactionStatuses.js";
-import { WALLET_TRANSACTION_TYPES } from "../../../src/constants/walletTransactionTypes.js";
+import { PAYMENT_METHODS } from "../../../src/constants/payment/paymentMethods.js";
+import { WALLET_TRANSACTION_STATUSES } from "../../../src/constants/wallet/walletTransactionStatuses.js";
+import { WALLET_TRANSACTION_TYPES } from "../../../src/constants/wallet/walletTransactionTypes.js";
 import walletTransactionValidator from "../../../src/modules/walletTransaction/walletTransaction.validator.js";
 
 const customerId = "507f1f77bcf86cd799439011";

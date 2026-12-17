@@ -4,7 +4,7 @@ import authorize from "../../middlewares/authorize.middleware.js";
 import validate from "../../middlewares/validate.middleware.js";
 import idempotency from "../../middlewares/idempotency.middleware.js";
 
-import { ROLES } from "../../constants/roles.js";
+import { ROLES } from "../../constants/user/roles.js";
 
 import codSettlementValidator from "./codSettlement.validator.js";
 import codSettlementController from "./codSettlement.controller.js";

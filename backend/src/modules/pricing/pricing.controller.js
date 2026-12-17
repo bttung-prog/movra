@@ -1,5 +1,5 @@
 import { PRICING_MESSAGES } from "../../constants/messages.js";
-import { ROLES } from "../../constants/roles.js";
+import { ROLES } from "../../constants/user/roles.js";
 
 import { ApiResponse } from "../../utils/ApiResponse.js";
 

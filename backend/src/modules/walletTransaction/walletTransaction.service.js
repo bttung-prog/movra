@@ -1,10 +1,10 @@
 import mongoose from "mongoose";
 
-import { ROLES } from "../../constants/roles.js";
-import { PAYMENT_METHODS } from "../../constants/paymentMethods.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { PAYMENT_METHODS } from "../../constants/payment/paymentMethods.js";
 import { WALLET_TRANSACTION_MESSAGES } from "../../constants/messages.js";
-import { WALLET_TRANSACTION_TYPES } from "../../constants/walletTransactionTypes.js";
-import { WALLET_TRANSACTION_STATUSES } from "../../constants/walletTransactionStatuses.js";
+import { WALLET_TRANSACTION_TYPES } from "../../constants/wallet/walletTransactionTypes.js";
+import { WALLET_TRANSACTION_STATUSES } from "../../constants/wallet/walletTransactionStatuses.js";
 
 import { ApiError } from "../../utils/ApiError.js";
 import { generateCode } from "../../utils/generateCode.js";

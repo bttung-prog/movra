@@ -1,9 +1,9 @@
 import Joi from "joi";
 
-import { ORDER_STATUSES } from "../../constants/orderStatuses.js";
-import { PAYMENT_STATUSES } from "../../constants/paymentStatuses.js";
-import { SERVICE_TYPES } from "../../constants/serviceTypes.js";
-import { SHIPPING_MODES } from "../../constants/shippingModes.js";
+import { ORDER_STATUSES } from "../../constants/order/orderStatuses.js";
+import { PAYMENT_STATUSES } from "../../constants/payment/paymentStatuses.js";
+import { SERVICE_TYPES } from "../../constants/pricing/serviceTypes.js";
+import { SHIPPING_MODES } from "../../constants/pricing/shippingModes.js";
 
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)

@@ -1,4 +1,4 @@
-import { MAX_OTP_ATTEMPTS } from "../../constants/auth.js";
+import { MAX_OTP_ATTEMPTS } from "../../constants/auth/auth.js";
 
 import RefreshToken from "./refresh_token.js";
 import RegisterOtp from "./registerOtp.js";

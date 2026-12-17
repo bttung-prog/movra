@@ -3,7 +3,7 @@ import logger from "../../configs/logger.js";
 import {
   ACCOUNT_NOTIFICATION_EVENTS,
   ACCOUNT_NOTIFICATION_TEMPLATES,
-} from "../../constants/accountNotification.js";
+} from "../../constants/account/accountNotification.js";
 
 import { getReferenceIdString } from "../../utils/actor.util.js";
 

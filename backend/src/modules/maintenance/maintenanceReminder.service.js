@@ -1,5 +1,5 @@
-import { MAINTENANCE_NOTIFICATION_EVENTS } from "../../constants/maintenanceNotification.js";
-import { VEHICLE_STATUSES } from "../../constants/vehicleStatuses.js";
+import { MAINTENANCE_NOTIFICATION_EVENTS } from "../../constants/maintenance/maintenanceNotification.js";
+import { VEHICLE_STATUSES } from "../../constants/vehicle/vehicleStatuses.js";
 
 import maintenanceScheduleRepository from "./maintenanceSchedule.repository.js";
 import maintenanceNotificationService from "./maintenanceNotification.service.js";

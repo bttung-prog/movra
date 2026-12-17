@@ -1,7 +1,7 @@
 import logger from "../../configs/logger.js";
 
-import { ROLES } from "../../constants/roles.js";
-import { VEHICLE_STATUSES } from "../../constants/vehicleStatuses.js";
+import { ROLES } from "../../constants/user/roles.js";
+import { VEHICLE_STATUSES } from "../../constants/vehicle/vehicleStatuses.js";
 
 import fleetManagerRepository from "../fleetManager/fleetManager.repository.js";
 import userRepository from "../user/user.repository.js";
