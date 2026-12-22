@@ -1,6 +1,10 @@
 import { createBrowserRouter } from "react-router-dom";
 
 import { ROLES } from "@/constants/roles";
+import { ROUTES } from "@/constants/routes";
+import ForgotPasswordPage from "@/features/auth/pages/ForgotPasswordPage";
+import LoginPage from "@/features/auth/pages/LoginPage";
+import RegisterPage from "@/features/auth/pages/RegisterPage";
 import AccountantLayout from "@/layouts/AccountantLayout";
 import AdminLayout from "@/layouts/AdminLayout";
 import CustomerLayout from "@/layouts/CustomerLayout";
@@ -14,23 +18,23 @@ import RoleRoute from "@/routes/RoleRoute";
 
 export const router = createBrowserRouter([
   {
-    path: "/",
+    path: ROUTES.HOME,
     element: <RoleRedirect />,
   },
   {
     element: <GuestRoute />,
     children: [
       {
-        path: "/login",
-        element: null,
+        path: ROUTES.LOGIN,
+        element: <LoginPage />,
       },
       {
-        path: "/register",
-        element: null,
+        path: ROUTES.REGISTER,
+        element: <RegisterPage />,
       },
       {
-        path: "/forgot-password",
-        element: null,
+        path: ROUTES.FORGOT_PASSWORD,
+        element: <ForgotPasswordPage />,
       },
     ],
   },
@@ -41,7 +45,7 @@ export const router = createBrowserRouter([
         element: <RoleRoute allowedRoles={[ROLES.ADMIN]} />,
         children: [
           {
-            path: "/admin",
+            path: ROUTES.ADMIN,
             element: <AdminLayout />,
             children: [{ index: true, element: null }],
           },
@@ -51,7 +55,7 @@ export const router = createBrowserRouter([
         element: <RoleRoute allowedRoles={[ROLES.DISPATCHER]} />,
         children: [
           {
-            path: "/dispatcher",
+            path: ROUTES.DISPATCHER,
             element: <DispatcherLayout />,
             children: [{ index: true, element: null }],
           },
@@ -61,7 +65,7 @@ export const router = createBrowserRouter([
         element: <RoleRoute allowedRoles={[ROLES.WAREHOUSE_STAFF]} />,
         children: [
           {
-            path: "/warehouse",
+            path: ROUTES.WAREHOUSE,
             element: <WarehouseLayout />,
             children: [{ index: true, element: null }],
           },
@@ -71,7 +75,7 @@ export const router = createBrowserRouter([
         element: <RoleRoute allowedRoles={[ROLES.FLEET_MANAGER]} />,
         children: [
           {
-            path: "/fleet",
+            path: ROUTES.FLEET,
             element: <FleetLayout />,
             children: [{ index: true, element: null }],
           },
@@ -81,7 +85,7 @@ export const router = createBrowserRouter([
         element: <RoleRoute allowedRoles={[ROLES.ACCOUNTANT]} />,
         children: [
           {
-            path: "/accountant",
+            path: ROUTES.ACCOUNTANT,
             element: <AccountantLayout />,
             children: [{ index: true, element: null }],
           },
@@ -91,7 +95,7 @@ export const router = createBrowserRouter([
         element: <RoleRoute allowedRoles={[ROLES.CUSTOMER]} />,
         children: [
           {
-            path: "/customer",
+            path: ROUTES.CUSTOMER,
             element: <CustomerLayout />,
             children: [{ index: true, element: null }],
           },
@@ -100,7 +104,7 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    path: "/unauthorized",
+    path: ROUTES.UNAUTHORIZED,
     element: null,
   },
   {

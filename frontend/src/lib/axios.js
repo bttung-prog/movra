@@ -127,5 +127,17 @@ export const getApiErrorMessage = (error, fallback = "Đã có lỗi xảy ra") 
   if (Array.isArray(data?.errors) && data.errors.length > 0) {
     return data.errors[0];
   }
-  return data?.message || error?.message || fallback;
+  if (data?.message) {
+    return data.message;
+  }
+  if (error?.code === "ECONNABORTED") {
+    return "Yêu cầu quá thời gian chờ. Vui lòng thử lại.";
+  }
+  if (
+    error?.code === "ERR_NETWORK" ||
+    (error?.isAxiosError && !error?.response)
+  ) {
+    return "Không thể kết nối đến máy chủ. Vui lòng thử lại sau.";
+  }
+  return error?.message || fallback;
 };
