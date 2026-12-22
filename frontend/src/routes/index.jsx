@@ -11,6 +11,8 @@ import CustomerLayout from "@/layouts/CustomerLayout";
 import DispatcherLayout from "@/layouts/DispatcherLayout";
 import FleetLayout from "@/layouts/FleetLayout";
 import WarehouseLayout from "@/layouts/WarehouseLayout";
+import NotFoundPage from "@/pages/NotFoundPage";
+import UnauthorizedPage from "@/pages/UnauthorizedPage";
 import GuestRoute from "@/routes/GuestRoute";
 import ProtectedRoute from "@/routes/ProtectedRoute";
 import RoleRedirect from "@/routes/RoleRedirect";
@@ -105,10 +107,10 @@ export const router = createBrowserRouter([
   },
   {
     path: ROUTES.UNAUTHORIZED,
-    element: null,
+    element: <UnauthorizedPage />,
   },
   {
     path: "*",
-    element: null,
+    element: <NotFoundPage />,
   },
 ]);
