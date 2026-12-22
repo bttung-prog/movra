@@ -1,3 +1,5 @@
+import { ROUTES } from "@/constants/routes";
+
 export const ROLES = {
   ADMIN: "admin",
   DRIVER: "driver",
@@ -9,13 +11,13 @@ export const ROLES = {
 };
 
 export const ROLE_HOME_PATHS = {
-  [ROLES.ADMIN]: "/admin",
-  [ROLES.DISPATCHER]: "/dispatcher",
-  [ROLES.WAREHOUSE_STAFF]: "/warehouse",
-  [ROLES.FLEET_MANAGER]: "/fleet",
-  [ROLES.ACCOUNTANT]: "/accountant",
-  [ROLES.CUSTOMER]: "/customer",
+  [ROLES.ADMIN]: ROUTES.ADMIN,
+  [ROLES.DISPATCHER]: ROUTES.DISPATCHER,
+  [ROLES.WAREHOUSE_STAFF]: ROUTES.WAREHOUSE,
+  [ROLES.FLEET_MANAGER]: ROUTES.FLEET,
+  [ROLES.ACCOUNTANT]: ROUTES.ACCOUNTANT,
+  [ROLES.CUSTOMER]: ROUTES.CUSTOMER,
 };
 
 export const getRoleHomePath = (role) =>
-  ROLE_HOME_PATHS[role] || "/unauthorized";
+  ROLE_HOME_PATHS[role] || ROUTES.UNAUTHORIZED;
