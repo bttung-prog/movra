@@ -25,6 +25,12 @@ yarn dev
 # Run in production mode
 yarn start
 
+# Seed showcase demo data (safe: runs only if the database is empty)
+yarn seed
+
+# Wipe existing operational data and re-seed fresh showcase data (blocked when NODE_ENV=production)
+yarn seed:fresh
+
 # Run unit and integration tests (Vitest + Supertest)
 yarn test
 
@@ -33,6 +39,25 @@ yarn test:watch
 ```
 
 Default API base URL: `http://localhost:5000/api/v1` (static POD uploads served at `/uploads`).
+
+## Demo Seeder & Accounts
+
+Running `yarn seed` (or `yarn seed:fresh` to reset) populates a complete Vietnamese B2B TMS showcase dataset across 3 warehouses (TP.HCM, Đà Nẵng, Hà Nội), 7 roles, routes, vehicles, trips, 48 orders across 14 days, inventory/receipts/issues, invoices (including `overdue` & `partially_paid`), VietQR payments, wallet ledger, COD settlements, maintenance schedules/logs, feedbacks, failure reasons, and role notifications.
+
+Default password for all demo accounts: `Movra@123` (override via `SEED_DEFAULT_PASSWORD` in `.env`).
+
+| Role | Email | Scope / Notes | Status |
+| :--- | :--- | :--- | :--- |
+| `admin` | `admin@movra.vn` | Full system access | `active` |
+| `accountant` | `accountant@movra.vn` | Invoices, payments, wallet, COD | `active` |
+| `fleet_manager` | `fleet@movra.vn` | Fleet, drivers, maintenance | `active` |
+| `dispatcher` | `dispatcher.hcm@movra.vn` / `dispatcher.dn@movra.vn` / `dispatcher.hn@movra.vn` | Warehouse-scoped (HCM / DN / HN) | `active` |
+| `warehouse_staff` | `staff.hcm@movra.vn` / `staff.dn@movra.vn` / `staff.hn@movra.vn` | Warehouse-scoped (HCM / DN / HN) | `active` |
+| `driver` | `driver1@movra.vn` … `driver7@movra.vn` | Active drivers (`driver3` license expiring soon) | `active` |
+| `customer` | `customer.tech@movra.vn`, `customer.pharma@movra.vn` | B2B Postpaid (`net_30`, credit limit + discount) | `active` |
+| `customer` | `customer.coffee@movra.vn`, `customer.mech@movra.vn` | B2B Postpaid (`net_15`; `mech` has overdue invoice) | `active` |
+| `customer` | `customer.fashion@movra.vn`, `customer.home@movra.vn` | B2B Prepaid (`immediate`, wallet + VietQR) | `active` |
+| `accountant` / `driver` | `accountant.cu@movra.vn` / `driver8@movra.vn` | Status showcase (`inactive` / `locked`) | `inactive` / `locked` |
 
 ## Directory Structure
 
@@ -44,6 +69,7 @@ backend/
 │   ├── jobs/             # Scheduled cron jobs (invoiceOverdue, maintenanceReminder, vehicleExpiry)
 │   ├── middlewares/      # Auth, RBAC authorize, Joi validate, idempotency, rate limit, POD upload, error handler
 │   ├── modules/          # 30 domain modules (29 HTTP routers + internal idempotency module)
+│   ├── seeders/          # Modular demo data seeders (`yarn seed` / `yarn seed:fresh`)
 │   ├── utils/            # JWT, cookies, email OTP, TrackAsia/Haversine distance, volume, storage, ApiError/ApiResponse
 │   ├── app.js            # Express middleware and route mounting
 │   ├── index.js          # /api/v1 router registration

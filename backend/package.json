@@ -7,6 +7,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+    "seed": "node src/seeders/index.js",
+    "seed:fresh": "node src/seeders/index.js --fresh",
     "test": "vitest run",
     "test:watch": "vitest"
   },
