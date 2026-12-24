@@ -5,6 +5,7 @@ import {
   PAYMENT_METHODS,
   PAYER_TYPES,
 } from "../../constants/payment/paymentMethods.js";
+import { PAYMENT_PURPOSES } from "../../constants/payment/paymentPurposes.js";
 
 const objectId = Joi.string()
   .regex(/^[0-9a-fA-F]{24}$/)
@@ -16,6 +17,7 @@ const objectId = Joi.string()
 const paymentStatusEnum = Object.values(PAYMENT_STATUSES);
 const paymentMethodEnum = Object.values(PAYMENT_METHODS);
 const payerTypeEnum = Object.values(PAYER_TYPES);
+const paymentPurposeEnum = Object.values(PAYMENT_PURPOSES);
 const moneyAmount = () =>
   Joi.number().integer().min(0).max(Number.MAX_SAFE_INTEGER).messages({
     "number.integer": "Số tiền phải là số nguyên",
@@ -99,6 +101,9 @@ const queryPaymentSchema = Joi.object({
     .optional(),
   payerType: Joi.string()
     .valid(...payerTypeEnum)
+    .optional(),
+  purpose: Joi.string()
+    .valid(...paymentPurposeEnum)
     .optional(),
   invoiceId: objectId.optional(),
   orderId: objectId.optional(),

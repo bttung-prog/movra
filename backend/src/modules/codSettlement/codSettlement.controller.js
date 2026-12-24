@@ -2,6 +2,7 @@ import { COD_SETTLEMENT_MESSAGES } from "../../constants/messages.js";
 
 import { ApiResponse } from "../../utils/ApiResponse.js";
 import { toEndOfDay } from "../../utils/dateUtils.js";
+import { escapeRegex } from "../../utils/regexUtils.js";
 
 import codSettlementService from "./codSettlement.service.js";
 
@@ -99,9 +100,18 @@ const getAll = async (req, res, next) => {
   try {
     const page = parseInt(req.query.page, 10) || 1;
     const limit = parseInt(req.query.limit, 10) || 10;
-    const { customerId, status, payoutMethod, startDate, endDate } = req.query;
+    const { search, customerId, status, payoutMethod, startDate, endDate } =
+      req.query;
 
     const filter = {};
+    if (search?.trim()) {
+      const escapedSearch = escapeRegex(search.trim());
+      filter.$or = [
+        { settlementCode: { $regex: escapedSearch, $options: "i" } },
+        { bankTransferReference: { $regex: escapedSearch, $options: "i" } },
+        { notes: { $regex: escapedSearch, $options: "i" } },
+      ];
+    }
     if (customerId) filter.customerId = customerId;
     if (status) filter.status = status;
     if (payoutMethod) filter.payoutMethod = payoutMethod;
@@ -135,10 +145,18 @@ const getMySettlements = async (req, res, next) => {
   try {
     const page = parseInt(req.query.page, 10) || 1;
     const limit = parseInt(req.query.limit, 10) || 10;
-    const { status, payoutMethod, startDate, endDate } = req.query;
+    const { search, status, payoutMethod, startDate, endDate } = req.query;
 
     const filter = {};
 
+    if (search?.trim()) {
+      const escapedSearch = escapeRegex(search.trim());
+      filter.$or = [
+        { settlementCode: { $regex: escapedSearch, $options: "i" } },
+        { bankTransferReference: { $regex: escapedSearch, $options: "i" } },
+        { notes: { $regex: escapedSearch, $options: "i" } },
+      ];
+    }
     if (status) filter.status = status;
     if (payoutMethod) filter.payoutMethod = payoutMethod;
     if (startDate || endDate) {

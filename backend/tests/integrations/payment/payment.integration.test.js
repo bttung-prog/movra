@@ -157,7 +157,13 @@ describe("Payment API integration", () => {
     const response = await request(app)
       .get("/api/v1/payments/my-payments")
       .set("Origin", "http://localhost:5173")
-      .query({ page: 1, limit: 10, paymentStatus: "pending" });
+      .query({
+        page: 1,
+        limit: 10,
+        search: "PAY-0001",
+        paymentStatus: "pending",
+        purpose: "wallet_top_up",
+      });
 
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
@@ -167,7 +173,13 @@ describe("Payment API integration", () => {
     });
     expect(paymentServiceMock.getAll).toHaveBeenCalledWith({
       filter: {
+        $or: [
+          { paymentCode: { $regex: "PAY\\-0001", $options: "i" } },
+          { transactionReference: { $regex: "PAY\\-0001", $options: "i" } },
+          { notes: { $regex: "PAY\\-0001", $options: "i" } },
+        ],
         paymentStatus: "pending",
+        purpose: "wallet_top_up",
         customerId: "507f1f77bcf86cd799439011",
       },
       page: 1,

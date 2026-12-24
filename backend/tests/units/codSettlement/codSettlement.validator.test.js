@@ -145,6 +145,7 @@ describe("codSettlementValidator.querySettlementSchema and paramIdSchema", () =>
   it("applies pagination defaults and accepts valid filters", () => {
     const { error, value } =
       codSettlementValidator.querySettlementSchema.validate({
+        search: "  COD-2026  ",
         customerId,
         status: SETTLEMENT_STATUSES.CONFIRMED,
         payoutMethod: PAYOUT_METHODS.BANK_TRANSFER,
@@ -155,6 +156,7 @@ describe("codSettlementValidator.querySettlementSchema and paramIdSchema", () =>
     expect(value).toMatchObject({
       page: 1,
       limit: 10,
+      search: "COD-2026",
       customerId,
       status: SETTLEMENT_STATUSES.CONFIRMED,
     });
@@ -172,6 +174,7 @@ describe("codSettlementValidator.querySettlementSchema and paramIdSchema", () =>
 
   it.each([
     ["invalid customer ID", { customerId: "customer-1" }],
+    ["excessive search length", { search: "x".repeat(101) }],
     ["invalid status", { status: "pending" }],
     ["invalid payout method", { payoutMethod: "cash" }],
     ["fractional page", { page: 1.5 }],

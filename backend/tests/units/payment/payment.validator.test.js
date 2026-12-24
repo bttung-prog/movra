@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { PAYMENT_METHODS } from "../../../src/constants/payment/paymentMethods.js";
+import { PAYMENT_PURPOSES } from "../../../src/constants/payment/paymentPurposes.js";
 import { PAYMENT_STATUSES } from "../../../src/constants/payment/paymentStatuses.js";
 import paymentValidator from "../../../src/modules/payment/payment.validator.js";
 
@@ -171,12 +172,18 @@ describe("paymentValidator verification, refund, query, and parameter schemas", 
     const { error, value } = paymentValidator.queryPaymentSchema.validate({
       paymentStatus: PAYMENT_STATUSES.PENDING,
       paymentMethod: PAYMENT_METHODS.BANK,
+      purpose: PAYMENT_PURPOSES.WALLET_TOP_UP,
       invoiceId,
       search: "  PAY-001  ",
     });
 
     expect(error).toBeUndefined();
-    expect(value).toMatchObject({ page: 1, limit: 10, search: "PAY-001" });
+    expect(value).toMatchObject({
+      page: 1,
+      limit: 10,
+      purpose: PAYMENT_PURPOSES.WALLET_TOP_UP,
+      search: "PAY-001",
+    });
 
     expect(
       paymentValidator.queryPaymentSchema.validate({ limit: 101 }).error,
@@ -184,6 +191,11 @@ describe("paymentValidator verification, refund, query, and parameter schemas", 
     expect(
       paymentValidator.queryPaymentSchema.validate({
         paymentStatus: "unknown",
+      }).error,
+    ).toBeDefined();
+    expect(
+      paymentValidator.queryPaymentSchema.validate({
+        purpose: "unknown",
       }).error,
     ).toBeDefined();
     expect(
