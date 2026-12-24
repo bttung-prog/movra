@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   countAll: vi.fn(),
   findById: vi.fn(),
   markAsRead: vi.fn(),
+  markAsUnread: vi.fn(),
   markAllAsRead: vi.fn(),
 }));
 
@@ -20,6 +21,7 @@ vi.mock("../../../src/modules/notification/notification.repository.js", () => ({
     countAll: mocks.countAll,
     findById: mocks.findById,
     markAsRead: mocks.markAsRead,
+    markAsUnread: mocks.markAsUnread,
     markAllAsRead: mocks.markAllAsRead,
   },
 }));
@@ -47,6 +49,11 @@ beforeEach(() => {
   mocks.countAll.mockResolvedValue(12);
   mocks.findById.mockResolvedValue(notification);
   mocks.markAsRead.mockResolvedValue({ ...notification, isRead: true });
+  mocks.markAsUnread.mockResolvedValue({
+    ...notification,
+    isRead: false,
+    readAt: null,
+  });
   mocks.markAllAsRead.mockResolvedValue({ modifiedCount: 3 });
 });
 
@@ -217,6 +224,50 @@ describe("notificationService.markAsRead", () => {
       message: "Bạn không có quyền truy cập thông báo này",
     });
     expect(mocks.markAsRead).not.toHaveBeenCalled();
+  });
+});
+
+describe("notificationService.markAsUnread", () => {
+  it("marks a notification as unread only for its owner", async () => {
+    mocks.findById.mockResolvedValue({ ...notification, isRead: true });
+
+    const result = await notificationService.markAsUnread({
+      notificationId,
+      userId,
+    });
+
+    expect(mocks.findById).toHaveBeenCalledWith(notificationId);
+    expect(mocks.markAsUnread).toHaveBeenCalledWith(notificationId);
+    expect(result.isRead).toBe(false);
+    expect(result.readAt).toBeNull();
+  });
+
+  it("rejects when the notification does not exist", async () => {
+    mocks.findById.mockResolvedValue(null);
+
+    await expect(
+      notificationService.markAsUnread({ notificationId, userId }),
+    ).rejects.toMatchObject({
+      statusCode: 404,
+      message: "Không tìm thấy thông báo",
+    });
+    expect(mocks.markAsUnread).not.toHaveBeenCalled();
+  });
+
+  it("denies users access to another user's notification", async () => {
+    mocks.findById.mockResolvedValue({
+      ...notification,
+      userId: "another-user",
+      isRead: true,
+    });
+
+    await expect(
+      notificationService.markAsUnread({ notificationId, userId }),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      message: "Bạn không có quyền truy cập thông báo này",
+    });
+    expect(mocks.markAsUnread).not.toHaveBeenCalled();
   });
 });
 
