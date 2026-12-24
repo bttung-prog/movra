@@ -21,4 +21,10 @@ notificationRouter.patch(
   notificationController.markAsRead,
 );
 
+notificationRouter.patch(
+  "/:id/unread",
+  validate(notificationValidator.paramNotificationIdSchema, "params"),
+  notificationController.markAsUnread,
+);
+
 export default notificationRouter;

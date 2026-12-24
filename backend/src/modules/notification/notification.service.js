@@ -124,6 +124,19 @@ const markAsRead = async ({ notificationId, userId }) => {
   return notificationRepository.markAsRead(notificationId);
 };
 
+const markAsUnread = async ({ notificationId, userId }) => {
+  const notification = await notificationRepository.findById(notificationId);
+  if (!notification) {
+    throw new ApiError(404, NOTIFICATION_MESSAGES.NOT_FOUND);
+  }
+
+  if (notification.userId.toString() !== userId.toString()) {
+    throw new ApiError(403, NOTIFICATION_MESSAGES.ACCESS_DENIED);
+  }
+
+  return notificationRepository.markAsUnread(notificationId);
+};
+
 const markAllAsRead = async ({ userId }) => {
   return notificationRepository.markAllAsRead(userId);
 };
@@ -133,5 +146,6 @@ export default {
   createMany,
   getMyNotifications,
   markAsRead,
+  markAsUnread,
   markAllAsRead,
 };
