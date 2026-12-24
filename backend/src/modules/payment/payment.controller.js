@@ -2,6 +2,7 @@ import { ROLES } from "../../constants/user/roles.js";
 import { PAYMENT_MESSAGES } from "../../constants/messages.js";
 
 import { ApiResponse } from "../../utils/ApiResponse.js";
+import { escapeRegex } from "../../utils/regexUtils.js";
 
 import paymentService from "./payment.service.js";
 
@@ -87,6 +88,7 @@ const getAll = async (req, res, next) => {
       paymentStatus,
       paymentMethod,
       payerType,
+      purpose,
       invoiceId,
       orderId,
       tripId,
@@ -96,11 +98,12 @@ const getAll = async (req, res, next) => {
 
     const filter = {};
 
-    if (search) {
+    if (search?.trim()) {
+      const escapedSearch = escapeRegex(search.trim());
       filter.$or = [
-        { paymentCode: { $regex: search, $options: "i" } },
-        { transactionReference: { $regex: search, $options: "i" } },
-        { notes: { $regex: search, $options: "i" } },
+        { paymentCode: { $regex: escapedSearch, $options: "i" } },
+        { transactionReference: { $regex: escapedSearch, $options: "i" } },
+        { notes: { $regex: escapedSearch, $options: "i" } },
       ];
     }
 
@@ -114,6 +117,10 @@ const getAll = async (req, res, next) => {
 
     if (payerType) {
       filter.payerType = payerType;
+    }
+
+    if (purpose) {
+      filter.purpose = purpose;
     }
 
     if (invoiceId) {
@@ -150,7 +157,7 @@ const getMyPayments = async (req, res, next) => {
   try {
     const page = parseInt(req.query.page, 10) || 1;
     const limit = parseInt(req.query.limit, 10) || 10;
-    const { paymentStatus, paymentMethod } = req.query;
+    const { search, paymentStatus, paymentMethod, purpose } = req.query;
 
     const filter = {};
 
@@ -165,12 +172,25 @@ const getMyPayments = async (req, res, next) => {
       }
     }
 
+    if (search?.trim()) {
+      const escapedSearch = escapeRegex(search.trim());
+      filter.$or = [
+        { paymentCode: { $regex: escapedSearch, $options: "i" } },
+        { transactionReference: { $regex: escapedSearch, $options: "i" } },
+        { notes: { $regex: escapedSearch, $options: "i" } },
+      ];
+    }
+
     if (paymentStatus) {
       filter.paymentStatus = paymentStatus;
     }
 
     if (paymentMethod) {
       filter.paymentMethod = paymentMethod;
+    }
+
+    if (purpose) {
+      filter.purpose = purpose;
     }
 
     const result = await paymentService.getAll({ filter, page, limit });

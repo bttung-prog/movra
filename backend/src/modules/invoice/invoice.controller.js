@@ -35,13 +35,16 @@ const getAll = async (req, res, next) => {
     } = req.query;
 
     const filter = {};
+    const andConditions = [];
 
-    if (search) {
+    if (search?.trim()) {
       const escapedSearch = escapeRegex(search.trim());
-      filter.$or = [
-        { invoiceCode: { $regex: escapedSearch, $options: "i" } },
-        { notes: { $regex: escapedSearch, $options: "i" } },
-      ];
+      andConditions.push({
+        $or: [
+          { invoiceCode: { $regex: escapedSearch, $options: "i" } },
+          { notes: { $regex: escapedSearch, $options: "i" } },
+        ],
+      });
     }
 
     if (status) {
@@ -63,15 +66,23 @@ const getAll = async (req, res, next) => {
     }
 
     if (isOverdue === "true" || isOverdue === true) {
-      filter.$or = [
-        { status: INVOICE_STATUSES.OVERDUE },
-        {
-          status: {
-            $in: [INVOICE_STATUSES.ISSUED, INVOICE_STATUSES.PARTIALLY_PAID],
+      andConditions.push({
+        $or: [
+          { status: INVOICE_STATUSES.OVERDUE },
+          {
+            status: {
+              $in: [INVOICE_STATUSES.ISSUED, INVOICE_STATUSES.PARTIALLY_PAID],
+            },
+            dueDate: { $lt: new Date() },
           },
-          dueDate: { $lt: new Date() },
-        },
-      ];
+        ],
+      });
+    }
+
+    if (andConditions.length === 1) {
+      Object.assign(filter, andConditions[0]);
+    } else if (andConditions.length > 1) {
+      filter.$and = andConditions;
     }
 
     const result = await invoiceService.getAll({
@@ -90,26 +101,45 @@ const getMyInvoices = async (req, res, next) => {
   try {
     const page = parseInt(req.query.page, 10) || 1;
     const limit = parseInt(req.query.limit, 10) || 10;
-    const { status, isOverdue } = req.query;
+    const { search, status, isOverdue } = req.query;
 
     const filter = {
       customerId: req.user.customerId,
     };
+    const andConditions = [];
+
+    if (search?.trim()) {
+      const escapedSearch = escapeRegex(search.trim());
+      andConditions.push({
+        $or: [
+          { invoiceCode: { $regex: escapedSearch, $options: "i" } },
+          { notes: { $regex: escapedSearch, $options: "i" } },
+        ],
+      });
+    }
 
     if (status) {
       filter.status = status;
     }
 
     if (isOverdue === "true" || isOverdue === true) {
-      filter.$or = [
-        { status: INVOICE_STATUSES.OVERDUE },
-        {
-          status: {
-            $in: [INVOICE_STATUSES.ISSUED, INVOICE_STATUSES.PARTIALLY_PAID],
+      andConditions.push({
+        $or: [
+          { status: INVOICE_STATUSES.OVERDUE },
+          {
+            status: {
+              $in: [INVOICE_STATUSES.ISSUED, INVOICE_STATUSES.PARTIALLY_PAID],
+            },
+            dueDate: { $lt: new Date() },
           },
-          dueDate: { $lt: new Date() },
-        },
-      ];
+        ],
+      });
+    }
+
+    if (andConditions.length === 1) {
+      Object.assign(filter, andConditions[0]);
+    } else if (andConditions.length > 1) {
+      filter.$and = andConditions;
     }
 
     const result = await invoiceService.getAll({ filter, page, limit });
