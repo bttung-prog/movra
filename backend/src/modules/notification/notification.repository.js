@@ -37,6 +37,14 @@ const markAsRead = (id) => {
   ).lean();
 };
 
+const markAsUnread = (id) => {
+  return Notification.findByIdAndUpdate(
+    id,
+    { isRead: false, readAt: null },
+    { new: true },
+  ).lean();
+};
+
 const findExistingDedupeKeys = ({
   userIds = [],
   dedupeKeys = [],
@@ -73,5 +81,6 @@ export default {
   countAll,
   findExistingDedupeKeys,
   markAsRead,
+  markAsUnread,
   markAllAsRead,
 };

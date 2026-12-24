@@ -46,6 +46,26 @@ const markAsRead = async (req, res, next) => {
   }
 };
 
+const markAsUnread = async (req, res, next) => {
+  try {
+    const userId = req.user.userId;
+    const notificationId = req.params.id;
+
+    const result = await notificationService.markAsUnread({
+      notificationId,
+      userId,
+    });
+
+    return ApiResponse.success(
+      res,
+      result,
+      NOTIFICATION_MESSAGES.MARK_AS_UNREAD_SUCCESS,
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
 const markAllAsRead = async (req, res, next) => {
   try {
     const userId = req.user.userId;
@@ -65,5 +85,6 @@ const markAllAsRead = async (req, res, next) => {
 export default {
   getMyNotifications,
   markAsRead,
+  markAsUnread,
   markAllAsRead,
 };
