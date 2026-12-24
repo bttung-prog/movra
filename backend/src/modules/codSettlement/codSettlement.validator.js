@@ -71,6 +71,7 @@ const cancelSettlementSchema = Joi.object({
 const querySettlementSchema = Joi.object({
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(100).default(10),
+  search: Joi.string().trim().max(100).allow("").optional(),
   customerId: objectId.optional(),
   status: Joi.string()
     .valid(...Object.values(SETTLEMENT_STATUSES))
