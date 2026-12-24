@@ -22,6 +22,19 @@ describe("walletTransactionValidator.topUpSchema", () => {
     });
   });
 
+  it("accepts a valid top-up without transactionReference and defaults paymentMethod to bank", () => {
+    const { error, value } = walletTransactionValidator.topUpSchema.validate({
+      amount: 500000,
+    });
+
+    expect(error).toBeUndefined();
+    expect(value).toMatchObject({
+      amount: 500000,
+      paymentMethod: PAYMENT_METHODS.BANK,
+    });
+    expect(value.transactionReference).toBeUndefined();
+  });
+
   it("accepts supported payment methods and trims optional fields", () => {
     const { error, value } = walletTransactionValidator.topUpSchema.validate({
       amount: 1000,

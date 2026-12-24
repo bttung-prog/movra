@@ -47,8 +47,6 @@ const topUp = async (payload, actor) => {
     );
   }
 
-  const cleanReference = transactionReference.trim();
-
   const session = await mongoose.startSession();
   session.startTransaction();
 
@@ -56,6 +54,7 @@ const topUp = async (payload, actor) => {
     const customer = await customerService.getById(customerId, session);
 
     const paymentCode = generateCode("PAY");
+    const cleanReference = transactionReference?.trim() || paymentCode;
     const paymentData = {
       paymentCode,
       customerId,

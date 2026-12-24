@@ -634,7 +634,8 @@ const create = async (payload, actor) => {
  * @throws {ApiError} 409 - Duplicate top-up `transactionReference` already exists.
  */
 const createWalletTopUp = async (paymentData, session = null) => {
-  const transactionReference = paymentData.transactionReference?.trim();
+  const transactionReference =
+    paymentData.transactionReference?.trim() || paymentData.paymentCode?.trim();
   if (!transactionReference) {
     throw new ApiError(400, PAYMENT_MESSAGES.INVALID_TOPUP_REFERENCE);
   }
@@ -647,11 +648,19 @@ const createWalletTopUp = async (paymentData, session = null) => {
     throw new ApiError(409, PAYMENT_MESSAGES.DUPLICATE_TOPUP_REFERENCE);
   }
 
+  const qrCodeUrl =
+    paymentData.qrCodeUrl ??
+    (paymentData.paymentMethod === PAYMENT_METHODS.BANK &&
+    paymentData.paymentCode
+      ? buildVietQrUrl(paymentData.paymentAmount, paymentData.paymentCode)
+      : null);
+
   try {
     return await paymentRepository.create(
       {
         ...paymentData,
         transactionReference,
+        qrCodeUrl,
         payerType: PAYER_TYPES.CUSTOMER,
         purpose: PAYMENT_PURPOSES.WALLET_TOP_UP,
         paymentStatus: PAYMENT_STATUSES.PENDING,

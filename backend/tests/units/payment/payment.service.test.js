@@ -1494,3 +1494,59 @@ describe("paymentService multi-order invoices", () => {
     );
   });
 });
+
+describe("paymentService.createWalletTopUp", () => {
+  it("generates a VietQR URL and falls back transactionReference to paymentCode for bank top-ups", async () => {
+    vi.stubEnv("VIETQR_BANK_ID", "970436");
+    vi.stubEnv("VIETQR_ACCOUNT_NUMBER", "1234567890");
+    vi.stubEnv("VIETQR_ACCOUNT_NAME", "MOVRA LOGISTICS");
+    mocks.findTopUpByReference.mockResolvedValue(null);
+    mocks.create.mockImplementation(async (data) => ({
+      _id: "topup-1",
+      ...data,
+    }));
+
+    const result = await paymentService.createWalletTopUp(
+      {
+        paymentCode: "PAY-TOPUP-1",
+        customerId,
+        paymentAmount: 500000,
+        paymentMethod: PAYMENT_METHODS.BANK,
+      },
+      transaction,
+    );
+
+    expect(mocks.findTopUpByReference).toHaveBeenCalledWith(
+      PAYMENT_METHODS.BANK,
+      "PAY-TOPUP-1",
+    );
+    expect(result.transactionReference).toBe("PAY-TOPUP-1");
+    expect(result.qrCodeUrl).toContain(
+      "https://img.vietqr.io/image/970436-1234567890-compact2.png",
+    );
+    expect(result.qrCodeUrl).toContain("amount=500000");
+    expect(result.qrCodeUrl).toContain("addInfo=PAY-TOPUP-1");
+  });
+
+  it("omits qrCodeUrl for e-wallet top-ups while preserving supplied transactionReference", async () => {
+    mocks.findTopUpByReference.mockResolvedValue(null);
+    mocks.create.mockImplementation(async (data) => ({
+      _id: "topup-2",
+      ...data,
+    }));
+
+    const result = await paymentService.createWalletTopUp(
+      {
+        paymentCode: "PAY-TOPUP-2",
+        customerId,
+        paymentAmount: 300000,
+        paymentMethod: PAYMENT_METHODS.E_WALLET,
+        transactionReference: "  MOMO-999  ",
+      },
+      transaction,
+    );
+
+    expect(result.transactionReference).toBe("MOMO-999");
+    expect(result.qrCodeUrl).toBeNull();
+  });
+});

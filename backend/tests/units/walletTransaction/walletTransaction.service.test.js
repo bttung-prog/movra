@@ -199,6 +199,51 @@ describe("walletTransactionService.topUp", () => {
     expect(result).toEqual({ payment, credited: false });
     expect(session.commitTransaction).toHaveBeenCalled();
   });
+
+  it("defaults transactionReference to generated paymentCode when omitted", async () => {
+    const customer = {
+      _id: customerId,
+      userId: { _id: "customer-user-1" },
+      walletBalance: 500000,
+    };
+    const payment = {
+      _id: "payment-2",
+      paymentCode: "PAY-0002",
+      paymentAmount: 250000,
+      paymentStatus: "pending",
+      purpose: "wallet_top_up",
+      qrCodeUrl: "https://img.vietqr.io/image/VCB-123-compact2.png",
+    };
+    const actor = {
+      role: ROLES.CUSTOMER,
+      customerId,
+      userId: "customer-user-1",
+    };
+    mocks.generateCode.mockReturnValue("PAY-0002");
+    mocks.getCustomerById.mockResolvedValue(customer);
+    mocks.createWalletTopUp.mockResolvedValue(payment);
+
+    const result = await walletTransactionService.topUp(
+      {
+        amount: 250000,
+        paymentMethod: "bank",
+      },
+      actor,
+    );
+
+    expect(mocks.createWalletTopUp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerId,
+        paymentCode: "PAY-0002",
+        paymentAmount: 250000,
+        transactionReference: "PAY-0002",
+        paymentMethod: "bank",
+      }),
+      session,
+    );
+    expect(result).toEqual({ payment, credited: false });
+    expect(session.commitTransaction).toHaveBeenCalled();
+  });
 });
 
 describe("walletTransactionService.adjustWallet", () => {
