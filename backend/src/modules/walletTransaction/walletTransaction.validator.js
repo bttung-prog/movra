@@ -26,8 +26,7 @@ const topUpSchema = Joi.object({
   paymentMethod: Joi.string()
     .valid(PAYMENT_METHODS.BANK, PAYMENT_METHODS.E_WALLET)
     .default(PAYMENT_METHODS.BANK),
-  transactionReference: Joi.string().trim().min(1).required().messages({
-    "any.required": "Mã tham chiếu giao dịch là bắt buộc",
+  transactionReference: Joi.string().trim().min(1).optional().messages({
     "string.empty": "Mã tham chiếu giao dịch không được để trống",
     "string.min": "Mã tham chiếu giao dịch không được để trống",
   }),
