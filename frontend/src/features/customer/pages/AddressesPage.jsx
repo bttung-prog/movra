@@ -233,9 +233,7 @@ export default function AddressesPage() {
                       <h2 className="text-base font-semibold text-ink-primary">
                         {address.label || address.receiverName}
                       </h2>
-                      {address.isDefault && (
-                        <Badge tone="info">Mặc định</Badge>
-                      )}
+                      {address.isDefault && <Badge tone="info">Mặc định</Badge>}
                     </div>
                   </div>
 
@@ -251,7 +249,9 @@ export default function AddressesPage() {
 
                   <p className="text-xs text-ink-muted">
                     Tọa độ: {address.latitude}, {address.longitude}
-                    {address.postalCode ? ` · Mã bưu chính: ${address.postalCode}` : ""}
+                    {address.postalCode
+                      ? ` · Mã bưu chính: ${address.postalCode}`
+                      : ""}
                   </p>
                 </div>
 

@@ -15,7 +15,12 @@ export default function TrackingTimeline({ logs = [], className }) {
   }
 
   return (
-    <ol className={cn("relative space-y-5 border-l-2 border-slate-200 pl-5", className)}>
+    <ol
+      className={cn(
+        "relative space-y-5 border-l-2 border-slate-200 pl-5",
+        className,
+      )}
+    >
       {logs.map((log, index) => {
         const meta = ORDER_STATUS_META[log.status] || {
           label: log.status,
@@ -24,7 +29,10 @@ export default function TrackingTimeline({ logs = [], className }) {
         const isFirst = index === 0;
 
         return (
-          <li key={log._id || `${log.status}-${log.createdAt}-${index}`} className="relative">
+          <li
+            key={log._id || `${log.status}-${log.createdAt}-${index}`}
+            className="relative"
+          >
             <span
               aria-hidden="true"
               className={cn(

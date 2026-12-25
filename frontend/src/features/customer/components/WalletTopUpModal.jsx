@@ -399,10 +399,9 @@ export default function WalletTopUpModal({
                 </>
               ) : (
                 <>
-                  Yêu cầu nạp tiền sẽ ở trạng thái{" "}
-                  <strong>Chờ xác nhận</strong> cho đến khi kế toán xác nhận.
-                  Bạn có thể theo dõi trạng thái duyệt trong mục{" "}
-                  <strong>Lịch sử thanh toán</strong>.
+                  Yêu cầu nạp tiền sẽ ở trạng thái <strong>Chờ xác nhận</strong>{" "}
+                  cho đến khi kế toán xác nhận. Bạn có thể theo dõi trạng thái
+                  duyệt trong mục <strong>Lịch sử thanh toán</strong>.
                 </>
               )}
             </p>

@@ -26,10 +26,7 @@ import { useAuthStore } from "@/stores/useAuthStore";
 export default function CustomerDashboardPage() {
   const user = useAuthStore((state) => state.user);
 
-  const {
-    data: customerProfile,
-    isLoading: isLoadingProfile,
-  } = useQuery({
+  const { data: customerProfile, isLoading: isLoadingProfile } = useQuery({
     queryKey: ["customer", "me"],
     queryFn: customerApi.getMe,
   });
@@ -47,7 +44,8 @@ export default function CustomerDashboardPage() {
 
   const { data: failedOrdersData } = useQuery({
     queryKey: ["customer", "orders", { page: 1, limit: 1, status: "failed" }],
-    queryFn: () => orderApi.getMyOrders({ page: 1, limit: 1, status: "failed" }),
+    queryFn: () =>
+      orderApi.getMyOrders({ page: 1, limit: 1, status: "failed" }),
   });
 
   const { data: outForDeliveryData } = useQuery({

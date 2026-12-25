@@ -40,7 +40,9 @@ export default function NotificationsPage() {
   const markAsReadMutation = useMutation({
     mutationFn: (notificationId) => notificationApi.markAsRead(notificationId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["customer", "notifications"] });
+      queryClient.invalidateQueries({
+        queryKey: ["customer", "notifications"],
+      });
     },
     onError: (err) => {
       toast.error(
@@ -53,7 +55,9 @@ export default function NotificationsPage() {
     mutationFn: (notificationId) =>
       notificationApi.markAsUnread(notificationId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["customer", "notifications"] });
+      queryClient.invalidateQueries({
+        queryKey: ["customer", "notifications"],
+      });
     },
     onError: (err) => {
       toast.error(
@@ -66,7 +70,9 @@ export default function NotificationsPage() {
     mutationFn: () => notificationApi.markAllAsRead(),
     onSuccess: () => {
       toast.success("Đã đánh dấu tất cả thông báo là đã đọc");
-      queryClient.invalidateQueries({ queryKey: ["customer", "notifications"] });
+      queryClient.invalidateQueries({
+        queryKey: ["customer", "notifications"],
+      });
     },
     onError: (err) => {
       toast.error(

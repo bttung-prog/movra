@@ -124,11 +124,7 @@ export default function AddressFormModal({
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
             Hủy
           </Button>
-          <Button
-            type="submit"
-            form="address-form"
-            isLoading={isSubmitting}
-          >
+          <Button type="submit" form="address-form" isLoading={isSubmitting}>
             {isEditing ? "Lưu thay đổi" : "Lưu địa chỉ"}
           </Button>
         </>

@@ -50,9 +50,10 @@ const normalizePhotonFeature = (feature, index) => {
     return null;
   }
 
-  const streetPart = [props.housenumber, props.street].filter(Boolean).join(" ");
-  const placeName =
-    props.name && props.name !== props.street ? props.name : "";
+  const streetPart = [props.housenumber, props.street]
+    .filter(Boolean)
+    .join(" ");
+  const placeName = props.name && props.name !== props.street ? props.name : "";
   const detail = [placeName, streetPart].filter(Boolean).join(", ");
   const ward = props.locality || props.suburb || "";
   const district = props.district || props.county || "";
@@ -258,7 +259,10 @@ export default function LocationMapPicker({
     const hasPlaceCallback = typeof onSelectPlaceRef.current === "function";
 
     // Only fill empty address fields so user-typed text is never overwritten
-    if ((controlled && hasExistingAddress) || (!controlled && !hasPlaceCallback)) {
+    if (
+      (controlled && hasExistingAddress) ||
+      (!controlled && !hasPlaceCallback)
+    ) {
       return;
     }
 

@@ -152,7 +152,9 @@ export default function CodSettlementDetailModal({ settlementId, onClose }) {
 
             {settlement.bankTransferReference && (
               <div className="flex items-center justify-between gap-3 px-4 py-3">
-                <dt className="text-ink-secondary">Mã tham chiếu chuyển khoản</dt>
+                <dt className="text-ink-secondary">
+                  Mã tham chiếu chuyển khoản
+                </dt>
                 <dd className="font-mono text-xs font-semibold text-ink-primary">
                   {settlement.bankTransferReference}
                 </dd>

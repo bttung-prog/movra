@@ -72,6 +72,8 @@ export function resolveBackendAssetUrl(assetPath) {
     return assetPath;
   }
   const origin = API_BASE_URL.replace(/\/api\/v1\/?$/i, "");
-  const normalizedPath = assetPath.startsWith("/") ? assetPath : `/${assetPath}`;
+  const normalizedPath = assetPath.startsWith("/")
+    ? assetPath
+    : `/${assetPath}`;
   return `${origin}${normalizedPath}`;
 }

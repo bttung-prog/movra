@@ -117,7 +117,7 @@ export default function OrdersListPage() {
         <h1 className="text-2xl font-bold tracking-tight text-ink-primary">
           Đơn hàng của tôi
         </h1>
-        
+
         <Link
           to={CUSTOMER_ROUTES.ORDER_CREATE}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 active:bg-brand-800 focus-visible:ring-4 focus-visible:ring-brand-500/35 focus-visible:outline-none"
@@ -157,11 +157,7 @@ export default function OrdersListPage() {
             Tìm kiếm
           </Button>
           {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={handleResetFilters}
-            >
+            <Button type="button" variant="ghost" onClick={handleResetFilters}>
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Đặt lại
             </Button>
@@ -300,7 +296,9 @@ export default function OrdersListPage() {
 
                       <td className="px-4 py-3.5 align-top">
                         <div className="flex flex-col items-start gap-1.5">
-                          <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                          <Badge tone={statusMeta.tone}>
+                            {statusMeta.label}
+                          </Badge>
                           {Number(order.deliveryAttempts) > 0 && (
                             <span className="text-xs text-amber-700">
                               Đã thử giao: {order.deliveryAttempts}/3 lần

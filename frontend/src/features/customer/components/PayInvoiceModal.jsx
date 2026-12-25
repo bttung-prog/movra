@@ -142,7 +142,9 @@ export default function PayInvoiceModal({
     },
     onError: (err) => {
       setIdempotencyKey(generateIdempotencyKey());
-      toast.error(getApiErrorMessage(err, "Không thể tạo giao dịch thanh toán"));
+      toast.error(
+        getApiErrorMessage(err, "Không thể tạo giao dịch thanh toán"),
+      );
     },
   });
 

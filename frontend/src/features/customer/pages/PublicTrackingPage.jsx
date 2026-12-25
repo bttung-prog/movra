@@ -8,7 +8,10 @@ import Button from "@/components/common/Button";
 import EmptyState from "@/components/common/EmptyState";
 import ErrorState from "@/components/common/ErrorState";
 import { SkeletonBlock } from "@/components/common/Skeleton";
-import { ORDER_STATUS_META, SERVICE_TYPE_LABELS } from "@/constants/orderStatus";
+import {
+  ORDER_STATUS_META,
+  SERVICE_TYPE_LABELS,
+} from "@/constants/orderStatus";
 import { orderApi } from "@/features/customer/api/orderApi";
 import TrackingTimeline from "@/features/customer/components/TrackingTimeline";
 import { getApiErrorMessage } from "@/lib/axios";

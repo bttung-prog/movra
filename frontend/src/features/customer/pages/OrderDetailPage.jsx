@@ -118,7 +118,10 @@ export default function OrderDetailPage() {
         </Link>
         <ErrorState
           title="Không thể tải thông tin đơn hàng"
-          message={getApiErrorMessage(error, "Đơn hàng không tồn tại hoặc bạn không có quyền xem.")}
+          message={getApiErrorMessage(
+            error,
+            "Đơn hàng không tồn tại hoặc bạn không có quyền xem.",
+          )}
           onRetry={refetch}
         />
       </div>
@@ -194,7 +197,9 @@ export default function OrderDetailPage() {
 
             <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div className="space-y-1 text-sm">
-                <p className="text-xs font-semibold text-ink-muted">NGƯỜI GỬI</p>
+                <p className="text-xs font-semibold text-ink-muted">
+                  NGƯỜI GỬI
+                </p>
                 <p className="font-semibold text-ink-primary">
                   {order.senderName}
                 </p>
@@ -283,7 +288,9 @@ export default function OrderDetailPage() {
           </section>
 
           {/* POD Section */}
-          {(podImageSrc || order.deliveredAt || order.recipientReceivedName) && (
+          {(podImageSrc ||
+            order.deliveredAt ||
+            order.recipientReceivedName) && (
             <section className="rounded-xl border border-border-subtle bg-surface p-5">
               <h2 className="flex items-center gap-2 border-b border-border-subtle pb-3 text-base font-semibold text-ink-primary">
                 <ImageIcon
@@ -404,14 +411,17 @@ export default function OrderDetailPage() {
                 Number(order.discountAmount) > 0 && (
                   <>
                     <div className="flex justify-between gap-4">
-                      <dt className="text-ink-secondary">Cước trước chiết khấu</dt>
+                      <dt className="text-ink-secondary">
+                        Cước trước chiết khấu
+                      </dt>
                       <dd className="font-medium text-ink-primary">
                         {formatCurrency(order.shippingFeeBeforeDiscount)}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-4 text-emerald-700">
                       <dt>
-                        Chiết khấu hợp đồng ({formatNumber(order.discountRateApplied)}%)
+                        Chiết khấu hợp đồng (
+                        {formatNumber(order.discountRateApplied)}%)
                       </dt>
                       <dd className="font-medium">
                         -{formatCurrency(order.discountAmount)}
@@ -437,7 +447,8 @@ export default function OrderDetailPage() {
               <div className="flex justify-between gap-4">
                 <dt className="text-ink-secondary">Điều khoản thanh toán</dt>
                 <dd className="font-medium text-ink-primary">
-                  {PAYMENT_TERMS_LABELS[order.paymentTerms] || order.paymentTerms}
+                  {PAYMENT_TERMS_LABELS[order.paymentTerms] ||
+                    order.paymentTerms}
                 </dd>
               </div>
 
@@ -454,7 +465,9 @@ export default function OrderDetailPage() {
                       {order.codCollected ? "Đã thu hộ COD" : "Chưa thu COD"}
                     </Badge>
                     <Badge tone={order.codSettled ? "info" : "neutral"}>
-                      {order.codSettled ? "Đã đối soát COD" : "Chưa đối soát COD"}
+                      {order.codSettled
+                        ? "Đã đối soát COD"
+                        : "Chưa đối soát COD"}
                     </Badge>
                   </div>
                 )}
