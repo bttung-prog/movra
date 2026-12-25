@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 const VARIANT_CLASSES = {
   primary:
     "bg-brand-600 text-white shadow-xs hover:bg-brand-700 active:bg-brand-800 focus-visible:ring-brand-500/35",
+  secondary:
+    "border border-slate-200 bg-slate-100 text-ink-primary hover:bg-slate-200/80 active:bg-slate-200 focus-visible:ring-brand-500/30",
   outline:
     "border border-slate-300 bg-white text-ink-primary hover:bg-slate-50 active:bg-slate-100 focus-visible:ring-brand-500/30",
   ghost:
@@ -22,6 +24,7 @@ export default function Button({
   type = "button",
   variant = "primary",
   size = "md",
+  fullWidth = false,
   isLoading = false,
   disabled = false,
   className,
@@ -35,6 +38,7 @@ export default function Button({
         "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus-visible:ring-4 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
+        fullWidth && "w-full",
         className,
       )}
       {...props}

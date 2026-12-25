@@ -5,9 +5,9 @@ import { ROUTES } from "@/constants/routes";
 import ForgotPasswordPage from "@/features/auth/pages/ForgotPasswordPage";
 import LoginPage from "@/features/auth/pages/LoginPage";
 import RegisterPage from "@/features/auth/pages/RegisterPage";
+import { customerRoutes } from "@/features/customer/routes";
 import AccountantLayout from "@/layouts/AccountantLayout";
 import AdminLayout from "@/layouts/AdminLayout";
-import CustomerLayout from "@/layouts/CustomerLayout";
 import DispatcherLayout from "@/layouts/DispatcherLayout";
 import FleetLayout from "@/layouts/FleetLayout";
 import WarehouseLayout from "@/layouts/WarehouseLayout";
@@ -93,16 +93,7 @@ export const router = createBrowserRouter([
           },
         ],
       },
-      {
-        element: <RoleRoute allowedRoles={[ROLES.CUSTOMER]} />,
-        children: [
-          {
-            path: ROUTES.CUSTOMER,
-            element: <CustomerLayout />,
-            children: [{ index: true, element: null }],
-          },
-        ],
-      },
+      customerRoutes,
     ],
   },
   {
