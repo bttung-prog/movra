@@ -36,7 +36,9 @@ export default function FeeBreakdownCard({
         <div>
           <h3 className="text-base font-semibold text-ink-primary">{title}</h3>
           <p className="mt-0.5 text-xs text-ink-muted">
-            {quote.rateName || SERVICE_TYPE_LABELS[quote.serviceType] || "Tiêu chuẩn"}
+            {quote.rateName ||
+              SERVICE_TYPE_LABELS[quote.serviceType] ||
+              "Tiêu chuẩn"}
             {" · "}
             {SHIPPING_MODE_LABELS[quote.shippingMode] || quote.shippingMode}
           </p>
@@ -133,7 +135,9 @@ export default function FeeBreakdownCard({
         )}
         <div className="flex items-center justify-between gap-4 border-t border-border-subtle pt-2.5 text-base font-semibold text-ink-primary">
           <dt>
-            {numericCod > 0 ? "Tổng giá trị đơn (Cước + COD)" : "Tổng cước dự kiến"}
+            {numericCod > 0
+              ? "Tổng giá trị đơn (Cước + COD)"
+              : "Tổng cước dự kiến"}
           </dt>
           <dd className="text-brand-700">
             {formatCurrency(totalShippingFee + numericCod)}

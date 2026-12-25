@@ -26,11 +26,7 @@ import {
   updateCompanyProfileSchema,
 } from "@/features/customer/schemas/profileSchema";
 import { getApiErrorMessage } from "@/lib/axios";
-import {
-  formatCurrency,
-  formatDateTime,
-  formatNumber,
-} from "@/lib/formatters";
+import { formatCurrency, formatDateTime, formatNumber } from "@/lib/formatters";
 import { useAuthStore } from "@/stores/useAuthStore";
 
 export default function ProfilePage() {

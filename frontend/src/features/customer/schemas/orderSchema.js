@@ -4,7 +4,8 @@ const phoneRegex = /^[0-9]{10,11}$/;
 
 const coordField = (min, max, requiredMessage, invalidLabel) =>
   z.preprocess(
-    (val) => (val === "" || val === null || val === undefined ? undefined : Number(val)),
+    (val) =>
+      val === "" || val === null || val === undefined ? undefined : Number(val),
     z
       .number({
         required_error: requiredMessage,
@@ -16,7 +17,8 @@ const coordField = (min, max, requiredMessage, invalidLabel) =>
 
 const positiveNumber = (label) =>
   z.preprocess(
-    (val) => (val === "" || val === null || val === undefined ? undefined : Number(val)),
+    (val) =>
+      val === "" || val === null || val === undefined ? undefined : Number(val),
     z
       .number({
         required_error: `${label} là bắt buộc`,
@@ -27,7 +29,8 @@ const positiveNumber = (label) =>
 
 const nonNegativeInt = (label) =>
   z.preprocess(
-    (val) => (val === "" || val === null || val === undefined ? 0 : Number(val)),
+    (val) =>
+      val === "" || val === null || val === undefined ? 0 : Number(val),
     z
       .number({
         invalid_type_error: `${label} phải là số nguyên`,
@@ -86,7 +89,8 @@ export const createOrderSchema = z.object({
   width: positiveNumber("Chiều rộng"),
   height: positiveNumber("Chiều cao"),
   quantity: z.preprocess(
-    (val) => (val === "" || val === null || val === undefined ? undefined : Number(val)),
+    (val) =>
+      val === "" || val === null || val === undefined ? undefined : Number(val),
     z
       .number({
         required_error: "Số lượng là bắt buộc",
@@ -98,7 +102,12 @@ export const createOrderSchema = z.object({
   codAmount: nonNegativeInt("Tiền thu hộ COD"),
   shippingMode: z.enum(["consolidated", "direct"]).default("consolidated"),
   type: z.enum(["standard", "express", "same_day"]).default("standard"),
-  notes: z.string().trim().max(500, "Ghi chú tối đa 500 ký tự").optional().or(z.literal("")),
+  notes: z
+    .string()
+    .trim()
+    .max(500, "Ghi chú tối đa 500 ký tự")
+    .optional()
+    .or(z.literal("")),
 });
 
 export const STEP_1_FIELDS = [

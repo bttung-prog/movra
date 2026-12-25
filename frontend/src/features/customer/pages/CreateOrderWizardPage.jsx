@@ -115,12 +115,10 @@ export default function CreateOrderWizardPage() {
     queryFn: addressApi.getAll,
   });
 
-  const {
-    data: categoriesData,
-    isLoading: isLoadingCategories,
-  } = useQuery({
+  const { data: categoriesData, isLoading: isLoadingCategories } = useQuery({
     queryKey: ["goods-categories", "active"],
-    queryFn: () => pricingApi.getGoodsCategories({ limit: 100, status: "active" }),
+    queryFn: () =>
+      pricingApi.getGoodsCategories({ limit: 100, status: "active" }),
   });
 
   const categories = categoriesData?.categories ?? [];
@@ -308,7 +306,9 @@ export default function CreateOrderWizardPage() {
       } catch {
         // Ignore storage errors
       }
-      toast.success(`Đã tạo đơn hàng ${createdOrder?.orderCode || ""} thành công`);
+      toast.success(
+        `Đã tạo đơn hàng ${createdOrder?.orderCode || ""} thành công`,
+      );
       queryClient.invalidateQueries({ queryKey: ["customer", "orders"] });
       queryClient.invalidateQueries({ queryKey: ["customer", "me"] });
       if (createdOrder?._id) {
@@ -924,7 +924,9 @@ export default function CreateOrderWizardPage() {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-ink-muted">Khối lượng / Số kiện</dt>
+                    <dt className="text-xs text-ink-muted">
+                      Khối lượng / Số kiện
+                    </dt>
                     <dd className="mt-0.5 font-medium text-ink-primary">
                       {watchedValues.weight} kg × {watchedValues.quantity} kiện
                     </dd>
@@ -939,7 +941,9 @@ export default function CreateOrderWizardPage() {
 
                 {watchedValues.notes && (
                   <p className="mt-4 rounded-lg bg-surface-muted px-3.5 py-2.5 text-sm text-ink-secondary">
-                    <span className="font-medium text-ink-primary">Ghi chú: </span>
+                    <span className="font-medium text-ink-primary">
+                      Ghi chú:{" "}
+                    </span>
                     {watchedValues.notes}
                   </p>
                 )}

@@ -2,7 +2,8 @@ import { z } from "zod";
 
 const positiveNumber = (label) =>
   z.preprocess(
-    (val) => (val === "" || val === null || val === undefined ? undefined : Number(val)),
+    (val) =>
+      val === "" || val === null || val === undefined ? undefined : Number(val),
     z
       .number({
         required_error: `${label} là bắt buộc`,
@@ -13,7 +14,8 @@ const positiveNumber = (label) =>
 
 const positiveInt = (label) =>
   z.preprocess(
-    (val) => (val === "" || val === null || val === undefined ? undefined : Number(val)),
+    (val) =>
+      val === "" || val === null || val === undefined ? undefined : Number(val),
     z
       .number({
         required_error: `${label} là bắt buộc`,
@@ -24,14 +26,17 @@ const positiveInt = (label) =>
   );
 
 const optionalNumber = z.preprocess(
-  (val) => (val === "" || val === null || val === undefined ? undefined : Number(val)),
+  (val) =>
+    val === "" || val === null || val === undefined ? undefined : Number(val),
   z.number().optional(),
 );
 
 export const pricingSchema = z
   .object({
     inputMode: z.enum(["coordinates", "distance"]).default("coordinates"),
-    serviceType: z.enum(["standard", "express", "same_day"]).default("standard"),
+    serviceType: z
+      .enum(["standard", "express", "same_day"])
+      .default("standard"),
     shippingMode: z.enum(["consolidated", "direct"]).default("consolidated"),
     goodsCategoryId: z.string().optional().or(z.literal("")),
     weight: positiveNumber("Khối lượng"),

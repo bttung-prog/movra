@@ -7,11 +7,7 @@ export const INVOICE_STATUS_META = {
   cancelled: { label: "Đã hủy", tone: "danger" },
 };
 
-export const PAYABLE_INVOICE_STATUSES = [
-  "issued",
-  "partially_paid",
-  "overdue",
-];
+export const PAYABLE_INVOICE_STATUSES = ["issued", "partially_paid", "overdue"];
 
 export const INVOICE_STATUS_OPTIONS = Object.entries(INVOICE_STATUS_META).map(
   ([value, meta]) => ({

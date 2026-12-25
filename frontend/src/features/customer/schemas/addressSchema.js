@@ -2,7 +2,8 @@ import { z } from "zod";
 
 const numericCoord = (min, max, label) =>
   z.preprocess(
-    (val) => (val === "" || val === null || val === undefined ? undefined : Number(val)),
+    (val) =>
+      val === "" || val === null || val === undefined ? undefined : Number(val),
     z
       .number({
         required_error: "Vui lòng chọn vị trí lấy hàng trên bản đồ",

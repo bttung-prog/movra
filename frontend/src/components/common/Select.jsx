@@ -44,9 +44,7 @@ export default function Select({
           )}
           {...props}
         >
-          {placeholder !== undefined && (
-            <option value="">{placeholder}</option>
-          )}
+          {placeholder !== undefined && <option value="">{placeholder}</option>}
           {children ||
             options.map((option) => (
               <option key={option.value} value={option.value}>

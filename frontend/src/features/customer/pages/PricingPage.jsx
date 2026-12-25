@@ -26,7 +26,11 @@ import FeeBreakdownCard from "@/features/customer/components/FeeBreakdownCard";
 import { CUSTOMER_ROUTES } from "@/features/customer/constants/routes";
 import { pricingSchema } from "@/features/customer/schemas/pricingSchema";
 import { getApiErrorMessage } from "@/lib/axios";
-import { formatCurrency, formatFullAddress, formatNumber } from "@/lib/formatters";
+import {
+  formatCurrency,
+  formatFullAddress,
+  formatNumber,
+} from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
 export default function PricingPage() {
@@ -53,7 +57,8 @@ export default function PricingPage() {
 
   const { data: categoriesData } = useQuery({
     queryKey: ["goods-categories", "active"],
-    queryFn: () => pricingApi.getGoodsCategories({ limit: 100, status: "active" }),
+    queryFn: () =>
+      pricingApi.getGoodsCategories({ limit: 100, status: "active" }),
   });
 
   const categories = categoriesData?.categories ?? [];

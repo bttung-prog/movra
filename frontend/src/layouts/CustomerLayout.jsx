@@ -138,7 +138,9 @@ function SidebarNav({ collapsed = false, unreadCount = 0, onNavigate }) {
           <ul className="space-y-1">
             {group.items.map((item) => {
               const Icon = item.icon;
-              const hasUnread = Boolean(item.showUnreadBadge && unreadCount > 0);
+              const hasUnread = Boolean(
+                item.showUnreadBadge && unreadCount > 0,
+              );
               const accessibleLabel = hasUnread
                 ? `${item.label} (${unreadCount} chưa đọc)`
                 : item.label;
@@ -316,7 +318,9 @@ export default function CustomerLayout() {
             onClick={() => setSidebarCollapsed((prev) => !prev)}
             aria-expanded={!sidebarCollapsed}
             aria-label={
-              sidebarCollapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"
+              sidebarCollapsed
+                ? "Mở rộng thanh điều hướng"
+                : "Thu gọn thanh điều hướng"
             }
             className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-ink-primary focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:outline-none"
           >

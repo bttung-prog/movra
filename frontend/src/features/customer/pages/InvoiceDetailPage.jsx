@@ -520,7 +520,9 @@ export default function InvoiceDetailPage() {
                 <dd className="mt-0.5 text-ink-secondary">{companyAddress}</dd>
               </div>
               <div className="border-t border-border-subtle pt-2.5">
-                <dt className="text-xs text-ink-muted">Điều khoản thanh toán</dt>
+                <dt className="text-xs text-ink-muted">
+                  Điều khoản thanh toán
+                </dt>
                 <dd className="mt-0.5 font-medium text-ink-primary">
                   {PAYMENT_TERMS_LABELS[invoice.paymentTerms] ||
                     invoice.paymentTerms ||

@@ -35,9 +35,7 @@ function StarRow({ rating }) {
           key={star}
           className={cn(
             "h-4 w-4",
-            star <= rating
-              ? "fill-amber-400 text-amber-500"
-              : "text-slate-300",
+            star <= rating ? "fill-amber-400 text-amber-500" : "text-slate-300",
           )}
           aria-hidden="true"
         />

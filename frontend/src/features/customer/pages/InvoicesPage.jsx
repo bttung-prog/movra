@@ -42,7 +42,12 @@ export default function InvoicesPage() {
     queryKey: [
       "customer",
       "invoices",
-      { search: urlSearch, status: invoiceStatus, isOverdue: isOverdueOnly, page },
+      {
+        search: urlSearch,
+        status: invoiceStatus,
+        isOverdue: isOverdueOnly,
+        page,
+      },
     ],
     queryFn: () =>
       invoiceApi.getMyInvoices({

@@ -7,9 +7,12 @@ export const walletApi = {
         ([, value]) => value !== "" && value !== undefined && value !== null,
       ),
     );
-    const response = await apiClient.get("/wallet-transactions/my-transactions", {
-      params: cleanParams,
-    });
+    const response = await apiClient.get(
+      "/wallet-transactions/my-transactions",
+      {
+        params: cleanParams,
+      },
+    );
     const data = response.data?.data ?? {};
     return {
       transactions: data.transactions ?? data.data ?? [],
@@ -23,7 +26,9 @@ export const walletApi = {
   },
 
   getById: async (transactionId) => {
-    const response = await apiClient.get(`/wallet-transactions/${transactionId}`);
+    const response = await apiClient.get(
+      `/wallet-transactions/${transactionId}`,
+    );
     return response.data?.data ?? null;
   },
 

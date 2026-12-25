@@ -27,9 +27,12 @@ export default function Pagination({
       )}
     >
       <p className="text-sm text-ink-secondary">
-        Hiển thị <span className="font-medium text-ink-primary">{startItem}</span>
+        Hiển thị{" "}
+        <span className="font-medium text-ink-primary">{startItem}</span>
         {" - "}
-        <span className="font-medium text-ink-primary">{endItem}</span> trên{" "}
+        <span className="font-medium text-ink-primary">
+          {endItem}
+        </span> trên{" "}
         <span className="font-medium text-ink-primary">{total}</span> kết quả
       </p>
 
