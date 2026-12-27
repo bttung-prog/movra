@@ -231,9 +231,10 @@ describe("Auth API integration", () => {
     expect(authServiceMock.login).not.toHaveBeenCalled();
   });
 
-  it("refreshes access tokens with a valid stored refresh token", async () => {
+  it("refreshes access tokens with a valid stored refresh token and rotates the refresh cookie", async () => {
     authServiceMock.refreshAccessToken.mockResolvedValue({
       accessToken: "new-access-token",
+      refreshToken: "new-refresh-token",
     });
 
     const response = await request(app)
@@ -246,6 +247,11 @@ describe("Auth API integration", () => {
     expect(response.body.data).toEqual({
       accessToken: "new-access-token",
     });
+    expect(response.headers["set-cookie"]).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("refreshToken=new-refresh-token"),
+      ]),
+    );
     expect(authServiceMock.refreshAccessToken).toHaveBeenCalledWith(
       "refresh-token",
     );

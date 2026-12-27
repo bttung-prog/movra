@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   generateRefreshToken: vi.fn(),
   verifyRefreshToken: vi.fn(),
   createRefreshToken: vi.fn(),
+  rotateRefreshToken: vi.fn(),
   findRefreshToken: vi.fn(),
   deleteRefreshToken: vi.fn(),
   deleteRefreshTokenByUserId: vi.fn(),
@@ -86,6 +87,7 @@ vi.mock("../../../src/utils/jwt.js", () => ({
 vi.mock("../../../src/modules/auth/auth.repository.js", () => ({
   default: {
     createRefreshToken: mocks.createRefreshToken,
+    rotateRefreshToken: mocks.rotateRefreshToken,
     findRefreshToken: mocks.findRefreshToken,
     deleteRefreshToken: mocks.deleteRefreshToken,
     deleteRefreshTokenByUserId: mocks.deleteRefreshTokenByUserId,
@@ -696,6 +698,7 @@ describe("authService.refreshAccessToken", () => {
       statusCode: 401,
       message: AUTH_MESSAGES.USER_NOT_FOUND,
     });
+    expect(mocks.rotateRefreshToken).not.toHaveBeenCalled();
   });
 
   it("rejects inactive users", async () => {
@@ -714,18 +717,59 @@ describe("authService.refreshAccessToken", () => {
       statusCode: 403,
       message: AUTH_MESSAGES.ACCOUNT_INACTIVE_OR_LOCKED,
     });
+    expect(mocks.rotateRefreshToken).not.toHaveBeenCalled();
   });
 
-  it("issues a new access token for an active user", async () => {
+  it("rejects when atomic refresh token rotation fails", async () => {
     mocks.verifyRefreshToken.mockReturnValue({ userId: "user-1" });
     mocks.findRefreshToken.mockResolvedValue({
       userId: { toString: () => "user-1" },
     });
     mocks.getUserByIdWithStatus.mockResolvedValue(activeUser);
+    mocks.generateRefreshToken.mockReturnValue("new-refresh-token");
+    mocks.rotateRefreshToken.mockResolvedValue(null);
 
     await expect(
       authService.refreshAccessToken("refresh-token"),
-    ).resolves.toEqual({ accessToken: "access-token" });
+    ).rejects.toMatchObject({
+      statusCode: 401,
+      message: AUTH_MESSAGES.INVALID_OR_EXPIRED_REFRESH_TOKEN,
+    });
+    expect(mocks.rotateRefreshToken).toHaveBeenCalledWith(
+      activeUser._id,
+      "refresh-token",
+      "new-refresh-token",
+    );
+    expect(mocks.generateAccessToken).not.toHaveBeenCalled();
+    expect(mocks.deleteRefreshTokenByUserId).not.toHaveBeenCalled();
+  });
+
+  it("rotates the refresh token and issues a new access token for an active user", async () => {
+    mocks.verifyRefreshToken.mockReturnValue({ userId: "user-1" });
+    mocks.findRefreshToken.mockResolvedValue({
+      userId: { toString: () => "user-1" },
+    });
+    mocks.getUserByIdWithStatus.mockResolvedValue(activeUser);
+    mocks.generateRefreshToken.mockReturnValue("new-refresh-token");
+    mocks.rotateRefreshToken.mockResolvedValue({
+      userId: activeUser._id,
+      token: "new-refresh-token",
+    });
+
+    await expect(
+      authService.refreshAccessToken("refresh-token"),
+    ).resolves.toEqual({
+      accessToken: "access-token",
+      refreshToken: "new-refresh-token",
+    });
+    expect(mocks.generateRefreshToken).toHaveBeenCalledWith({
+      userId: activeUser._id,
+    });
+    expect(mocks.rotateRefreshToken).toHaveBeenCalledWith(
+      activeUser._id,
+      "refresh-token",
+      "new-refresh-token",
+    );
     expect(mocks.generateAccessToken).toHaveBeenCalledWith({
       userId: activeUser._id,
       role: ROLES.CUSTOMER,
