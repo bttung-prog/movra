@@ -18,6 +18,22 @@ const createRefreshToken = (userId, refreshToken) => {
   );
 };
 
+const rotateRefreshToken = (userId, oldRefreshToken, newRefreshToken) => {
+  return RefreshToken.findOneAndUpdate(
+    {
+      userId,
+      token: oldRefreshToken,
+    },
+    {
+      token: newRefreshToken,
+      expiresAt: new Date(
+        Date.now() + Number(process.env.REFRESH_TOKEN_EXPIRES_MS),
+      ),
+    },
+    { new: true },
+  ).lean();
+};
+
 const findRefreshToken = (refreshToken) => {
   return RefreshToken.findOne({
     token: refreshToken,
@@ -132,6 +148,7 @@ const consumePasswordResetOtp = (email, otp) => {
 export default {
   // Refresh Token
   createRefreshToken,
+  rotateRefreshToken,
   findRefreshToken,
   deleteRefreshToken,
   deleteRefreshTokenByUserId,

@@ -103,9 +103,17 @@ const refreshAccessToken = async (req, res, next) => {
       req.cookies?.[REFRESH_TOKEN_COOKIE],
     );
 
+    res.cookie(
+      REFRESH_TOKEN_COOKIE,
+      result.refreshToken,
+      refreshTokenCookieOptions,
+    );
+
     return ApiResponse.success(
       res,
-      result,
+      {
+        accessToken: result.accessToken,
+      },
       AUTH_MESSAGES.REFRESH_TOKEN_SUCCESS,
     );
   } catch (error) {

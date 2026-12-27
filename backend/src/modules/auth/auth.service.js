@@ -486,10 +486,23 @@ const refreshAccessToken = async (refreshToken) => {
     ...roleSpecificInfo,
   };
 
+  const newRefreshToken = generateRefreshToken({ userId: user._id });
+
+  const rotatedRefreshToken = await authRepository.rotateRefreshToken(
+    user._id,
+    refreshToken,
+    newRefreshToken,
+  );
+
+  if (!rotatedRefreshToken) {
+    throw new ApiError(401, AUTH_MESSAGES.INVALID_OR_EXPIRED_REFRESH_TOKEN);
+  }
+
   const newAccessToken = generateAccessToken(newPayload);
 
   return {
     accessToken: newAccessToken,
+    refreshToken: newRefreshToken,
   };
 };
 

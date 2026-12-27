@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import jwt from "jsonwebtoken";
 
 export const generateAccessToken = (payload) => {
@@ -9,6 +10,7 @@ export const generateAccessToken = (payload) => {
 export const generateRefreshToken = (payload) => {
   return jwt.sign(payload, process.env.JWT_REFRESH_SECRET, {
     expiresIn: process.env.REFRESH_TOKEN_EXPIRES,
+    jwtid: crypto.randomUUID(),
   });
 };
 
